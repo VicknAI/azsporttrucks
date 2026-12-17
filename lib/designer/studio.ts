@@ -20,6 +20,11 @@ export type StudioPack = {
     path: string;
     stanceOffsets: Record<string, number>;
   };
+  /** Extra tint regions within the painted body, aligned to the selected stance. */
+  paintRepairs?: {
+    offsets: Record<string, number>;
+    paths: Partial<Record<'center-band' | 'cab', string>>;
+  };
   /** Static details drawn above paint, clipped by trusted SVG shapes in pack coordinates. */
   detailOverlay?: {
     file: string;
@@ -107,6 +112,13 @@ export function renderStudio(
       const clipped = name === 'upper-cab' || (name === 'rocker' && pack.rockerOnly);
       const mask = clipped ? 'paint' : name;
       const layer = `${filter}<g mask="url(#${prefix}-${mask}-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g>`;
+      const repairs = pack.paintRepairs;
+      const path = name === 'center-band' || name === 'cab' ? repairs?.paths[name] : undefined;
+      if (path && repairs) {
+        const id = `${prefix}-${name}-repair`;
+        const offset = repairs.offsets[c.stance] ?? 0;
+        return `${layer}<clipPath id="${id}"><path d="${path}" transform="translate(0 ${offset})"/></clipPath><g clip-path="url(#${id})"><g mask="url(#${prefix}-paint-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g></g>`;
+      }
       return clipped ? `<g clip-path="url(#${prefix}-${name}-mask)">${layer}</g>` : layer;
     };
     // Keep the floor and wheels at their original coordinates. Move the

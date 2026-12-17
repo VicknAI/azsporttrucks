@@ -1175,6 +1175,30 @@ test('paired K10 years load legacy shared links and saved drafts without losing 
   }
 });
 
+test('1971–1972 C10 front-quarter paint repairs follow the body independently at every height', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const vehicle = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972');
+  for (const [stance, offset] of Object.entries({ stock: 0, drop2: 9, drop4: 18, frame: 46 })) {
+    const initial = normalize({ vehicleId: vehicle.id, stance });
+    for (const wheelId of availableWheelIds(vehicle, initial)) {
+      for (const paintMode of ['Solid', 'Two-tone']) for (const contrastRoof of [false, true]) {
+        const c = normalize({ ...initial, wheelId, paintMode, contrastRoof });
+        const svg = renderSvg(c, 'front-quarter');
+        assert.equal(svg.includes('-center-band-repair'), paintMode === 'Two-tone');
+        assert.equal(svg.includes('-cab-repair'), contrastRoof);
+        if (contrastRoof || paintMode === 'Two-tone') {
+          assert.ok(svg.includes(`translate(0 ${offset})`));
+          const embedded = await embedArtwork(svg, async () => 'data:image/png;base64,AAAA');
+          assert.ok(!embedded.includes('/designer/'));
+          assert.ok(embedded.includes('-repair'));
+        }
+        for (const view of ['front', 'side', 'rear-quarter'])
+          assert.ok(!renderSvg(c, view).includes('-repair'));
+      }
+    }
+  }
+});
+
 test('1967 and 1968 C10 use only Rocker for two-tone builds, shared links and exports', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const { readShare, shareHash } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);

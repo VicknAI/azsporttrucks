@@ -1022,6 +1022,21 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-K10-1969-1970')!
     'M264 216H425V221.2L410 221H264Z',
     'M430 215H731L733.5 220.7L729 220H565L480 220.2H430Z',
   ].join(' ');
+// Close the front fender return, door seams and A-pillar down to the
+// window sill. The front three-quarter packs have their own vertical offsets.
+vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
+  .views['front-quarter'].studio!.paintRepairs = {
+    offsets: { stock: 0, drop2: 9, drop4: 18, frame: 46 },
+    paths: {
+      'center-band': [
+        'M315 228 Q322 229 329 227 L354 226 V239 H333 V297.8 L312 298 Z',
+        'M328 296 L363 295 V300 L328 301.5 Z',
+        'M329 227 L357 225 L456 222 L490 221 H735 V229 H329 Z',
+      ].join(' '),
+      cab: 'M461 171 H479 L477 180 L491 181 V186 H475 C469 186 467 179 451 177 Q458 176 461 171 Z',
+    },
+  };
+
 // Carry the 1971–1972 rear center band to the lower side molding and bottom
 // of the tailgate. The paint mask protects chrome, lights, tires and insert;
 // offsets match the existing lowered-body packs, leaving wheel scenes intact.
