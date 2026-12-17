@@ -92,14 +92,16 @@ export function renderStudio(
       return `<mask id="${prefix}-${name}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}" style="mask-type:alpha"><image href="${root}/${name}-mask.png" width="${width}" height="${height}"/>${paintExtension}${extension}${bandExtension}</mask>`;
     }).join('');
     const cabDefinition = cabPath && c.paintMode === 'Two-tone'
-      ? `<mask id="${prefix}-upper-cab-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}" style="mask-type:alpha"><path d="${cabPath}" fill="white" mask="url(#${prefix}-paint-mask)"/></mask>`
+      ? `<clipPath id="${prefix}-upper-cab-mask"><path d="${cabPath}"/></clipPath>`
       : '';
     const tint = (name: string, color: string) => {
       const channels = [1, 3, 5].map(
         (i) => Number.parseInt(color.slice(i, i + 2), 16) / 255,
       );
       const filter = `<filter id="${prefix}-${name}-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${channels.map((n, i) => `<feFunc${['R', 'G', 'B'][i]} type="table" tableValues="0 ${n / 3} ${(n * 2) / 3} ${n} ${c.finish === 'Gloss' ? 1 : n + (1 - n) * 0.45}"/>`).join('')}</feComponentTransfer></filter>`;
-      return `${filter}<g mask="url(#${prefix}-${name}-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g>`;
+      const mask = name === 'upper-cab' ? 'paint' : name;
+      const layer = `${filter}<g mask="url(#${prefix}-${mask}-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g>`;
+      return name === 'upper-cab' ? `<g clip-path="url(#${prefix}-upper-cab-mask)">${layer}</g>` : layer;
     };
     // Keep the floor and wheels at their original coordinates. Move the
     // painted body and its trim together, clipped at the wheel openings.
