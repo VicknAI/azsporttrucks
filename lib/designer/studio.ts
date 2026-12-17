@@ -7,8 +7,8 @@ export type StudioPack = {
   /** This pack includes an aligned mask below the lower body molding. */
   rockerPaint?: boolean;
   solidOnly?: boolean;
-  bodyDrop?: { edge: string; drop4: number; frame: number };
-  upperCab?: { stock: string; drop2: string };
+  bodyDrop?: { stockEdge: string; edge: string; drop2: number; drop4: number; frame: number };
+  upperCab?: { stock: string; fiveWindow: string };
   /** Precisely traced missing body paint, in this pack's source coordinates. */
   paintMaskExtension?: string;
   /** Additional cab coverage in source coordinates, bounded by the body paint mask. */
@@ -71,7 +71,7 @@ export function renderStudio(
   if (pack.paintScene) {
     const scene = wheelScene ?? `${root}/studio.png`;
     const rocker = c.paintMode === 'Two-tone' && c.twoToneStyle === 'Rocker' && pack.rockerPaint;
-    const cabPath = pack.upperCab?.[c.stance === 'stock' ? 'stock' : 'drop2'];
+    const cabPath = pack.upperCab?.[c.stance === 'drop4' || c.stance === 'frame' ? 'fiveWindow' : 'stock'];
     const masks = pack.solidOnly || cabPath ? ['paint'] : ['paint', 'center-band', 'cab', 'roof', ...(rocker ? ['rocker'] : [])];
     const roofColor = pack.openTopRoot
       ? c.roof === 'Body-color top' ? c.color : c.roof === 'Black top' ? '#171717' : '#e5e7e7'
@@ -106,9 +106,9 @@ export function renderStudio(
     // Keep the floor and wheels at their original coordinates. Move the
     // painted body and its trim together, clipped at the wheel openings.
     const drop = pack.bodyDrop;
-    const shift = drop && (c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
+    const shift = drop && (c.stance === 'drop2' || c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
     const ground = shift && drop
-      ? `<defs><clipPath id="${prefix}-body"><path d="${drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
+      ? `<defs><clipPath id="${prefix}-body"><path d="${c.stance === 'drop2' ? drop.stockEdge : drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
       : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/><g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${ground ? '</g>' : ''}</svg>`;
   }

@@ -745,7 +745,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                   />
                   <p className="design-note">
                     {vehicle.model === '3100'
-                      ? 'Lowered views show a five-window cab and cream artillery wheels. Laying frame shows the truck parked with the suspension fully lowered. Heights are illustrative.'
+                      ? 'Stock and 2″ lower share the same cab and wheels. The 4″ lower and laying frame previews use a five-window cab and cream artillery wheels. Laying frame shows the truck parked with the suspension fully lowered. Heights are illustrative.'
                       : vehicle.model === 'K5'
                        ? loweredK5
                          ? config.stance === 'frame'
