@@ -442,7 +442,9 @@ export function Designer({ children }: { children?: ReactNode }) {
             <span>{vehicle.yearEnd ? `${vehicle.year}–${vehicle.yearEnd} group` : `${vehicle.year} selected separately`}</span>
           </div>
           <p className="design-note">
-            {fixedAppearance
+            {vehicle.model === '3100'
+              ? '1950s Advance Design styling at stock height. Includes 1955 First Series. Choose a solid color in gloss or satin.'
+              : fixedAppearance
               ? '1972 K10 reference artwork, shared with the 1971 body style. Paint, chrome trim, wheels, tires, and stance stay as pictured.'
               : vehicle.views.side.studio?.solidOnly
                 ? 'Preview single-color paint in gloss or satin. Two-tone finishes are coming later. Trim, wheels, tires, and stance stay as pictured.'

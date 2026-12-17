@@ -1020,6 +1020,41 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
   };
 
 /** Resolve supported current IDs and explicit legacy aliases without a fallback. */
+// One representative Advance Design body, including 1955 First Series.
+vehicles.push({
+  id: 'Chevrolet-3100-1947-1955',
+  manufacturer: 'Chevrolet',
+  model: '3100',
+  year: 1947,
+  yearEnd: 1955,
+  label: '1947–1955 Chevrolet 3100',
+  directions: ['Lowered'],
+  contrastingRoof: false,
+  roofOptions: [],
+  trim: trimOptions,
+  packages: [{ id: 'unverified', label: 'As pictured', verified: false, selections: { ...baseTrim } }],
+  referencePaint: {
+    label: 'Classic red',
+    color: '#c41d17',
+    secondaryColor: '#eeeae2',
+    contrastRoof: false,
+    paintMode: 'Solid',
+  },
+  views: Object.fromEntries(views.map((view): [View, ViewManifest] => [view, {
+    assetRoot: `/designer/final/Chevrolet/3100/1947-1955/${view}`,
+    background: null, body: null, paintMask: null, frontEnd: null,
+    trim: null, roof: null, topOffInterior: null, foregroundMask: null,
+    anchors: geometry[view].anchors.map((anchor) => ({ ...anchor })),
+    studio: {
+      root: `/designer/studio/chevrolet-3100-v1/${view}`,
+      paintScene: true, solidOnly: true,
+      width: 768, height: 512, viewport: [0, 0, 768, 512],
+      shadow: { cx: 384, cy: 430, rx: 340, ry: 15 },
+      wheels: [],
+    },
+  }])) as Record<View, ViewManifest>,
+});
+
 export function resolveVehicleId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const id = legacyVehicleGroups.get(value) ?? value;
@@ -1181,7 +1216,7 @@ export function summary(c: Configuration): Record<string, string> {
   return {
     Vehicle: `${v.year}${v.yearEnd ? `–${v.yearEnd}` : ''} ${v.manufacturer} ${v.model}`,
     'Exterior trim': 'As pictured; custom requests to be discussed',
-    'Ride height': v.model === 'K5' && c.stance === 'stock' ? 'As pictured' : v.views.side.studio?.stanceRoots
+    'Ride height': v.model === '3100' ? 'Stock height' : v.model === 'K5' && c.stance === 'stock' ? 'As pictured' : v.views.side.studio?.stanceRoots
       ? pickupStanceOptions.find((s) => s.id === c.stance)?.label || 'Stock'
       : v.model === 'Bronco' ? 'As pictured (lifted)' : 'As pictured',
     Paint: v.views.side.studio?.fixedAppearance

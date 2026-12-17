@@ -280,8 +280,8 @@ process.on('exit', () => {
     rmSync(resolved, { recursive: true, force: true });
 });
 test('exact years and vehicle year groups have distinct manifests and four anchor packs', () => {
-  assert.equal(vehicles.length, 33);
-  assert.equal(new Set(vehicles.map((v) => v.id)).size, 33);
+  assert.equal(vehicles.length, 34);
+  assert.equal(new Set(vehicles.map((v) => v.id)).size, 34);
   for (const [model, years] of [
     ['C10', [1967, 1968, 1980]],
     ['K10', [1967, 1968, 1980]],
@@ -1418,3 +1418,22 @@ test('approved pickup scenes preserve editable paints across shares and offline 
     }
 });
 
+
+test('3100 stock-height solid paint renders in four views and survives sharing', async () => {
+  const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
+  const v = vehicles.find((vehicle) => vehicle.model === '3100');
+  assert.deepEqual([v.year, v.yearEnd], [1947, 1955]);
+  const c = normalize({ ...defaultConfiguration(v), stance: 'drop4', paintMode: 'Two-tone', contrastRoof: true, color: '#787951' });
+  assert.deepEqual([c.stance, c.paintMode, c.contrastRoof], ['stock', 'Solid', false]);
+  assert.deepEqual(readShare(shareHash(c)), c);
+  for (const view of views) {
+    const svg = renderSvg(c, view);
+    assert.notEqual(svg, renderSvg({ ...c, color: '#ffffff' }, view));
+    const paths = [...svg.matchAll(/href="(\/designer\/[^"]+)"/g)].map((match) => match[1]);
+    assert.equal(paths.length, 3);
+    for (const path of paths) {
+      assert.ok(path.includes('/chevrolet-3100-v1/' + view + '/'));
+      assert.ok(readFileSync(resolve('public' + path)).length > 100);
+    }
+  }
+});
