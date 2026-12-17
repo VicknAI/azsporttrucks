@@ -1019,6 +1019,27 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
     stanceOffsets: { stock: 0, drop2: 10, drop4: 20, frame: 48 },
   };
 
+// Paths follow the lower body and wheel openings in the 768 × 512 lowered
+// artwork. Offsets are measured in scene pixels, keeping tire contact fixed.
+const advanceDesignDrop = {
+  side: {
+    drop4: 8, frame: 18,
+    edge: 'M0 392 H60 L88 382 C94 335 111 318 145 318 C186 318 198 343 214 396 L220 404 L532 400 L536 392 C541 341 556 319 598 319 C635 319 649 351 660 376 L715 368 L768 378',
+  },
+  'front-quarter': {
+    drop4: 10, frame: 36,
+    edge: 'M0 403 L94 408 Q220 418 340 417 C365 408 366 318 411 317 C450 313 449 376 456 410 L478 410 L637 381 C643 334 645 299 672 299 C693 300 694 331 699 353 L768 348',
+  },
+  'rear-quarter': {
+    drop4: 10, frame: 36,
+    edge: 'M0 350 L60 344 C62 303 70 279 89 281 C119 282 121 365 133 373 L323 388 C329 335 334 302 361 303 C405 304 410 378 432 385 L497 385 Q605 384 741 369 H768',
+  },
+  front: {
+    drop4: 11, frame: 33,
+    edge: 'M0 405 L177 405 Q385 418 591 405 L768 405',
+  },
+};
+
 // One representative Advance Design body, including 1955 First Series.
 vehicles.push({
   id: 'Chevrolet-3100-1947-1955',
@@ -1047,7 +1068,10 @@ vehicles.push({
     studio: {
       root: `/designer/studio/chevrolet-3100-v1/${view}`,
       paintScene: true,
-      stanceRoots: { drop2: `/designer/studio/chevrolet-3100-v1/drop2/${view}` },
+      stanceRoots: Object.fromEntries(['drop2', 'drop4', 'frame'].map((stance) => [
+        stance, `/designer/studio/chevrolet-3100-v1/drop2/${view}`,
+      ])),
+      bodyDrop: advanceDesignDrop[view],
       // Follow the cab beltline, keeping the hood in the primary paint.
       upperCab: {
         stock: {

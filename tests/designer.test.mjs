@@ -1419,28 +1419,32 @@ test('approved pickup scenes preserve editable paints across shares and offline 
 });
 
 
-test('3100 stock and 2″ lower preserve solid and upper cab paint in shares and exports', async () => {
+test('3100 four ride heights preserve solid and upper cab paint in shares and exports', async () => {
   const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const v = vehicles.find((vehicle) => vehicle.model === '3100');
   assert.deepEqual([v.year, v.yearEnd], [1947, 1955]);
   const base = defaultConfiguration(v);
   assert.equal(base.paintMode, 'Two-tone');
-  for (const stance of ['drop4', 'frame', 'lift6'])
+  for (const stance of ['drop6', 'lift6'])
     assert.equal(normalize({ ...base, stance }).stance, 'stock');
-  for (const stance of ['stock', 'drop2']) for (const paintMode of ['Solid', 'Two-tone']) {
+  for (const [stance, label] of [['stock', 'Stock'], ['drop2', '2″ lower'], ['drop4', '4″ lower'], ['frame', 'Laying frame']]) for (const paintMode of ['Solid', 'Two-tone']) {
     const c = normalize({ ...base, stance, paintMode, contrastRoof: true, color: '#145bac', secondaryColor: '#ffae21' });
     assert.deepEqual([c.stance, c.paintMode, c.contrastRoof], [stance, paintMode, false]);
-    assert.equal(summary(c)['Ride height'], stance === 'drop2' ? '2″ lower' : 'Stock');
+    assert.equal(summary(c)['Ride height'], label);
     assert.equal(summary(c)['Two-tone pattern'], paintMode === 'Solid' ? 'Not applicable' : 'Upper cab');
     assert.deepEqual(readShare(shareHash(c)), c);
     for (const view of views) {
       const svg = renderSvg(c, view);
       assert.notEqual(svg, renderSvg({ ...c, color: '#ffffff' }, view));
+      const drop = v.views[view].studio.bodyDrop;
+      assert.ok(drop.frame > drop.drop4 && drop.drop4 > 0);
+      assert.equal(svg.includes('data-drop='), stance === 'drop4' || stance === 'frame');
+      if (drop[stance]) assert.ok(svg.includes('data-drop="' + drop[stance] + '"'));
       assert.equal(svg.includes('upper-cab-mask'), paintMode === 'Two-tone');
       assert.equal(svg === renderSvg({ ...c, secondaryColor: '#ffffff' }, view), paintMode === 'Solid');
       const embedded = await embedArtwork(svg, async (path) => {
-        assert.ok(path.includes('/chevrolet-3100-v1/' + (stance === 'drop2' ? 'drop2/' : '') + view + '/'));
+        assert.ok(path.includes('/chevrolet-3100-v1/' + (stance === 'stock' ? '' : 'drop2/') + view + '/'));
         return 'data:image/png;base64,' + readFileSync(resolve('public' + path)).toString('base64');
       });
       assert.ok(!embedded.includes('/designer/'));

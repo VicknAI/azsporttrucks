@@ -7,6 +7,7 @@ export type StudioPack = {
   /** This pack includes an aligned mask below the lower body molding. */
   rockerPaint?: boolean;
   solidOnly?: boolean;
+  bodyDrop?: { edge: string; drop4: number; frame: number };
   upperCab?: { stock: string; drop2: string };
   /** Precisely traced missing body paint, in this pack's source coordinates. */
   paintMaskExtension?: string;
@@ -70,7 +71,7 @@ export function renderStudio(
   if (pack.paintScene) {
     const scene = wheelScene ?? `${root}/studio.png`;
     const rocker = c.paintMode === 'Two-tone' && c.twoToneStyle === 'Rocker' && pack.rockerPaint;
-    const cabPath = pack.upperCab?.[c.stance === 'drop2' ? 'drop2' : 'stock'];
+    const cabPath = pack.upperCab?.[c.stance === 'stock' ? 'stock' : 'drop2'];
     const masks = pack.solidOnly || cabPath ? ['paint'] : ['paint', 'center-band', 'cab', 'roof', ...(rocker ? ['rocker'] : [])];
     const roofColor = pack.openTopRoot
       ? c.roof === 'Body-color top' ? c.color : c.roof === 'Black top' ? '#171717' : '#e5e7e7'
@@ -100,7 +101,14 @@ export function renderStudio(
       const filter = `<filter id="${prefix}-${name}-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${channels.map((n, i) => `<feFunc${['R', 'G', 'B'][i]} type="table" tableValues="0 ${n / 3} ${(n * 2) / 3} ${n} ${c.finish === 'Gloss' ? 1 : n + (1 - n) * 0.45}"/>`).join('')}</feComponentTransfer></filter>`;
       return `${filter}<g mask="url(#${prefix}-${name}-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g>`;
     };
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}</defs><image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/><g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}</svg>`;
+    // Keep the floor and wheels at their original coordinates. Move the
+    // painted body and its trim together, clipped at the wheel openings.
+    const drop = pack.bodyDrop;
+    const shift = drop && (c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
+    const ground = shift && drop
+      ? `<defs><clipPath id="${prefix}-body"><path d="${drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
+      : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/><g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${ground ? '</g>' : ''}</svg>`;
   }
   if (pack.fixedAppearance) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} red and white reference artwork"><image data-layer="reference-artwork" href="${root}/studio.png" width="${width}" height="${height}"/>${detailOverlay}</svg>`;
