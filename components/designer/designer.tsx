@@ -594,7 +594,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                           secondaryColor: '#f1eee5',
                           roofColor: '#f1eee5',
                           paintMode: ['Chevrolet-K10-1967', 'Chevrolet-K10-1968', 'Chevrolet-C10-1967', 'Chevrolet-C10-1968'].includes(vehicle.id) ? 'Solid' : 'Two-tone',
-                          twoToneStyle: 'Center band',
+                          twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : 'Center band',
                           contrastRoof: !['Chevrolet-C10-1968', 'Chevrolet-K10-1967', 'Chevrolet-K10-1968', 'Chevrolet-K10-1975-1976'].includes(vehicle.id),
                           cabPaint: 'Roof and pillars',
                         })
@@ -663,7 +663,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                           label="Two-tone pattern"
                           value={config.twoToneStyle}
                           options={
-                            paintScene
+                            vehicle.views.side.studio?.rockerOnly ? ['Rocker'] : paintScene
                               ? vehicle.views.side.studio?.rockerPaint
                                 ? ['Center band', 'Rocker']
                                 : ['Center band']

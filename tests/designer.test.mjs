@@ -62,7 +62,7 @@ test('all C10 and F-100 ride heights survive sharing and select matching color l
         assert.equal(root, `/designer/studio/ford-f100-${vehicle.year}-${stance === 'stock' ? 'color-v2' : `stance-v${stance === 'frame' ? 3 : 2}/${stance}`}/${view}`);
       assert.ok(svg.includes(pack.wheelScenes?.['street-temp']?.[stance] ?? `${root}/studio.png`));
       assert.ok(svg.includes(`${root}/paint-mask.png`));
-      assert.ok(svg.includes(`${root}/center-band-mask.png`));
+      assert.equal(svg.includes(`${root}/center-band-mask.png`), !pack.rockerOnly);
       assert.ok(svg.includes(`${root}/cab-mask.png`));
       const embedded = await embedArtwork(svg, async (path) => {
         const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
@@ -1175,6 +1175,36 @@ test('paired K10 years load legacy shared links and saved drafts without losing 
   }
 });
 
+test('1967 and 1968 C10 use only Rocker for two-tone builds, shared links and exports', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const { readShare, shareHash } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
+  for (const year of [1967, 1968]) {
+    const vehicle = vehicles.find((v) => v.id === `Chevrolet-C10-${year}`);
+    const initial = defaultConfiguration(vehicle);
+    assert.equal(initial.twoToneStyle, 'Rocker');
+    assert.equal(initial.paintMode, 'Solid');
+    for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+      for (const wheelId of availableWheelIds(vehicle, { ...initial, stance })) {
+        const legacy = { ...normalize(initial), stance, wheelId, paintMode: 'Two-tone', twoToneStyle: 'Center band',
+          secondaryColor: '#fcbe42', contrastRoof: true, roofColor: '#234567' };
+        const c = readShare(shareHash(legacy));
+        assert.deepEqual(c, { ...legacy, twoToneStyle: 'Rocker' });
+        assert.equal(summary(c)['Two-tone pattern'], 'Rocker');
+        for (const view of views) {
+          const svg = renderSvg(c, view);
+          assert.match(svg, /-rocker-tint/);
+          assert.match(svg, /clip-path="url\(#[^"]+-rocker-mask\)"/);
+          assert.doesNotMatch(svg, /center-band|rocker-mask\.png/);
+          assert.doesNotMatch(renderSvg({ ...c, paintMode: 'Solid' }, view), /rocker-tint/);
+          const embedded = await embedArtwork(svg, async () => 'data:image/png;base64,AAAA');
+          assert.ok(!embedded.includes('/designer/'));
+          assert.match(embedded, /-rocker-tint/);
+        }
+      }
+    }
+  }
+});
+
 test('1971–1972 K10 Center band and Rocker paint retain the refined rear pack in saved builds and exports', async () => {
   const { readDraft, draftKey } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
@@ -1184,7 +1214,7 @@ test('1971–1972 K10 Center band and Rocker paint retain the refined rear pack 
     assert.equal(target.views[view].studio.root, `/designer/studio/chevrolet-k10-1972-color-v${view === 'rear-quarter' ? 5 : 4}/${view}`);
   for (const vehicle of vehicles) {
     const supported = ['K10', 'K5'].includes(vehicle.model);
-    assert.equal(normalize({ vehicleId: vehicle.id, twoToneStyle: 'Rocker' }).twoToneStyle, supported ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : 'Center band');
+    assert.equal(normalize({ vehicleId: vehicle.id, twoToneStyle: 'Rocker' }).twoToneStyle, supported || (vehicle.model === 'C10' && [1967, 1968].includes(vehicle.year)) ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : 'Center band');
     for (const view of views) assert.equal(!!vehicle.views[view].studio.rockerPaint, supported);
   }
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

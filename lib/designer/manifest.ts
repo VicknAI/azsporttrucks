@@ -937,6 +937,18 @@ for (const view of views) {
 // vehicle families cannot inherit a paint region traced for a different body.
 for (const vehicle of vehicles.filter((vehicle) => ['K10', 'K5'].includes(vehicle.model)))
   for (const view of views) vehicle.views[view].studio!.rockerPaint = true;
+// Both early C10s share the same lower crease. Follow the vertical shift
+// of each view's body mask, keeping the secondary paint below the tailgate.
+const earlyC10Rocker = {
+  side: { path: 'M0 292 L74 289 L214 283 L435 279 L530 276 L656 272 L768 269 V512 H0Z', offsets: { drop2: 8, drop4: 16, frame: 36 } },
+  'front-quarter': { path: 'M322 313 L347 310 L453 293 L581 278 L634 272 L700 261 L745 256 V512 H322Z', offsets: { drop2: 10, drop4: 20, frame: 41 } },
+  'rear-quarter': { path: 'M55 272 L428 281 L453 277 L501 270 L564 265 L665 250 L715 246 V512 H55Z', offsets: { drop2: 10, drop4: 20, frame: 41 } },
+  // The front bumper hides the rockers head-on.
+  front: { path: 'M0 0Z', offsets: {} },
+};
+for (const vehicle of [c10Studio, c10Studio1968])
+  for (const view of views) vehicle.views[view].studio!.rockerOnly = earlyC10Rocker[view];
+
 const rockerK10 = vehicles.find((vehicle) => vehicle.id === 'Chevrolet-K10-1971-1972')!;
 // Refined rear cab and Rocker edges use a separate pack; other views and
 // alternative wheel scenes retain their approved sources.
@@ -1134,7 +1146,7 @@ export function defaultConfiguration(vehicle = vehicles[0]): Configuration {
     roofColor: vehicle.referencePaint?.secondaryColor ?? '#e5e7e7',
     finish: 'Gloss',
     paintMode: vehicle.referencePaint?.paintMode ?? (fordStudio || vehicle.views.side.studio?.solidOnly || blueK10 || greenK10 || seafoam1967 || blue1968 || (vehicle.model === 'K5' && vehicle.year <= 1970) ? 'Solid' : vehicle.views.side.studio?.paintScene ? 'Two-tone' : 'Solid'),
-    twoToneStyle: vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
+    twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
       ? 'Center band'
       : 'Lower body',
     cabPaint: fordStudio || ['C10', 'K10'].includes(vehicle.model)
@@ -1233,7 +1245,8 @@ export function normalize(input: unknown): Configuration {
   c.trim = { ...baseTrim };
   c.wheelId = pick(raw.wheelId, availableWheelIds(v, c), 'street-temp');
   c.tire = titan7Packages.find((wheelPackage) => wheelPackage.id === c.wheelId)?.tire ?? 'Street performance';
-  if (v.views.side.studio?.paintScene) c.twoToneStyle = v.views.side.studio.rockerPaint
+  if (pack?.rockerOnly) c.twoToneStyle = 'Rocker';
+  else if (pack?.paintScene) c.twoToneStyle = pack.rockerPaint
     ? pick(raw.twoToneStyle, ['Center band', 'Rocker'], 'Center band')
     : 'Center band';
   if (pack?.upperCab) c.twoToneStyle = 'Upper cab';
