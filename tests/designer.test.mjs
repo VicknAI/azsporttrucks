@@ -74,7 +74,7 @@ test('all C10 and F-100 ride heights survive sharing and select matching color l
     }
   }
   assert.equal(normalize({ vehicleId: 'Chevrolet-C10-1971', stance: 'lift6' }).stance, 'stock');
-  for (const vehicle of vehicles.filter((v) => !['C10', 'F-100', 'K5'].includes(v.model))) {
+  for (const vehicle of vehicles.filter((v) => !['C10', 'F-100', 'K5', '3100'].includes(v.model))) {
     assert.equal(normalize({ vehicleId: vehicle.id, stance: 'frame' }).stance, 'stock');
     assert.ok(views.every((view) => !vehicle.views[view].studio.stanceRoots));
   }
@@ -1184,7 +1184,7 @@ test('1971–1972 K10 Center band and Rocker paint retain the refined rear pack 
     assert.equal(target.views[view].studio.root, `/designer/studio/chevrolet-k10-1972-color-v${view === 'rear-quarter' ? 5 : 4}/${view}`);
   for (const vehicle of vehicles) {
     const supported = ['K10', 'K5'].includes(vehicle.model);
-    assert.equal(normalize({ vehicleId: vehicle.id, twoToneStyle: 'Rocker' }).twoToneStyle, supported ? 'Rocker' : 'Center band');
+    assert.equal(normalize({ vehicleId: vehicle.id, twoToneStyle: 'Rocker' }).twoToneStyle, supported ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : 'Center band');
     for (const view of views) assert.equal(!!vehicle.views[view].studio.rockerPaint, supported);
   }
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -1419,21 +1419,31 @@ test('approved pickup scenes preserve editable paints across shares and offline 
 });
 
 
-test('3100 stock-height solid paint renders in four views and survives sharing', async () => {
+test('3100 stock and 2″ lower preserve solid and upper cab paint in shares and exports', async () => {
   const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const v = vehicles.find((vehicle) => vehicle.model === '3100');
   assert.deepEqual([v.year, v.yearEnd], [1947, 1955]);
-  const c = normalize({ ...defaultConfiguration(v), stance: 'drop4', paintMode: 'Two-tone', contrastRoof: true, color: '#787951' });
-  assert.deepEqual([c.stance, c.paintMode, c.contrastRoof], ['stock', 'Solid', false]);
-  assert.deepEqual(readShare(shareHash(c)), c);
-  for (const view of views) {
-    const svg = renderSvg(c, view);
-    assert.notEqual(svg, renderSvg({ ...c, color: '#ffffff' }, view));
-    const paths = [...svg.matchAll(/href="(\/designer\/[^"]+)"/g)].map((match) => match[1]);
-    assert.equal(paths.length, 3);
-    for (const path of paths) {
-      assert.ok(path.includes('/chevrolet-3100-v1/' + view + '/'));
-      assert.ok(readFileSync(resolve('public' + path)).length > 100);
+  const base = defaultConfiguration(v);
+  assert.equal(base.paintMode, 'Two-tone');
+  for (const stance of ['drop4', 'frame', 'lift6'])
+    assert.equal(normalize({ ...base, stance }).stance, 'stock');
+  for (const stance of ['stock', 'drop2']) for (const paintMode of ['Solid', 'Two-tone']) {
+    const c = normalize({ ...base, stance, paintMode, contrastRoof: true, color: '#145bac', secondaryColor: '#ffae21' });
+    assert.deepEqual([c.stance, c.paintMode, c.contrastRoof], [stance, paintMode, false]);
+    assert.equal(summary(c)['Ride height'], stance === 'drop2' ? '2″ lower' : 'Stock');
+    assert.equal(summary(c)['Two-tone pattern'], paintMode === 'Solid' ? 'Not applicable' : 'Upper cab');
+    assert.deepEqual(readShare(shareHash(c)), c);
+    for (const view of views) {
+      const svg = renderSvg(c, view);
+      assert.notEqual(svg, renderSvg({ ...c, color: '#ffffff' }, view));
+      assert.equal(svg.includes('upper-cab-mask'), paintMode === 'Two-tone');
+      assert.equal(svg === renderSvg({ ...c, secondaryColor: '#ffffff' }, view), paintMode === 'Solid');
+      const embedded = await embedArtwork(svg, async (path) => {
+        assert.ok(path.includes('/chevrolet-3100-v1/' + (stance === 'drop2' ? 'drop2/' : '') + view + '/'));
+        return 'data:image/png;base64,' + readFileSync(resolve('public' + path)).toString('base64');
+      });
+      assert.ok(!embedded.includes('/designer/'));
     }
   }
 });

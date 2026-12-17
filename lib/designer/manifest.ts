@@ -1019,7 +1019,6 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
     stanceOffsets: { stock: 0, drop2: 10, drop4: 20, frame: 48 },
   };
 
-/** Resolve supported current IDs and explicit legacy aliases without a fallback. */
 // One representative Advance Design body, including 1955 First Series.
 vehicles.push({
   id: 'Chevrolet-3100-1947-1955',
@@ -1034,11 +1033,11 @@ vehicles.push({
   trim: trimOptions,
   packages: [{ id: 'unverified', label: 'As pictured', verified: false, selections: { ...baseTrim } }],
   referencePaint: {
-    label: 'Classic red',
-    color: '#c41d17',
-    secondaryColor: '#eeeae2',
+    label: 'Olive / cream',
+    color: '#94966f',
+    secondaryColor: '#fff5dc',
     contrastRoof: false,
-    paintMode: 'Solid',
+    paintMode: 'Two-tone',
   },
   views: Object.fromEntries(views.map((view): [View, ViewManifest] => [view, {
     assetRoot: `/designer/final/Chevrolet/3100/1947-1955/${view}`,
@@ -1047,7 +1046,23 @@ vehicles.push({
     anchors: geometry[view].anchors.map((anchor) => ({ ...anchor })),
     studio: {
       root: `/designer/studio/chevrolet-3100-v1/${view}`,
-      paintScene: true, solidOnly: true,
+      paintScene: true,
+      stanceRoots: { drop2: `/designer/studio/chevrolet-3100-v1/drop2/${view}` },
+      // Follow the cab beltline, keeping the hood in the primary paint.
+      upperCab: {
+        stock: {
+          side: 'M246 193 L259 209 L447 206 V60 H246 Z',
+          'front-quarter': 'M260 173 Q350 152 458 186 L580 184 V50 H260 Z',
+          'rear-quarter': 'M177 184 Q320 171 492 181 V30 H177 Z',
+          front: 'M223 171 C248 140 517 140 545 171 V20 H223 Z',
+        }[view],
+        drop2: {
+          side: 'M240 218 L250 242 L461 240 V110 H240 Z',
+          'front-quarter': 'M249 198 Q340 179 438 211 L453 224 L569 222 V70 H249 Z',
+          'rear-quarter': 'M178 199 Q330 196 494 199 V55 H178 Z',
+          front: 'M227 189 C245 151 516 151 537 189 V35 H227 Z',
+        }[view],
+      },
       width: 768, height: 512, viewport: [0, 0, 768, 512],
       shadow: { cx: 384, cy: 430, rx: 340, ry: 15 },
       wheels: [],
@@ -1055,6 +1070,7 @@ vehicles.push({
   }])) as Record<View, ViewManifest>,
 });
 
+/** Resolve supported current IDs and explicit legacy aliases without a fallback. */
 export function resolveVehicleId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const id = legacyVehicleGroups.get(value) ?? value;
@@ -1074,7 +1090,7 @@ export type Configuration = {
   roofColor: string;
   finish: 'Gloss' | 'Satin';
   paintMode: 'Solid' | 'Two-tone';
-  twoToneStyle: 'Center band' | 'Lower body' | 'Rocker';
+  twoToneStyle: 'Upper cab' | 'Center band' | 'Lower body' | 'Rocker';
   cabPaint: 'Roof only' | 'Roof and pillars';
   contrastRoof: boolean;
   wheelId: string;
@@ -1102,7 +1118,7 @@ export function defaultConfiguration(vehicle = vehicles[0]): Configuration {
     roofColor: vehicle.referencePaint?.secondaryColor ?? '#e5e7e7',
     finish: 'Gloss',
     paintMode: vehicle.referencePaint?.paintMode ?? (fordStudio || vehicle.views.side.studio?.solidOnly || blueK10 || greenK10 || seafoam1967 || blue1968 || (vehicle.model === 'K5' && vehicle.year <= 1970) ? 'Solid' : vehicle.views.side.studio?.paintScene ? 'Two-tone' : 'Solid'),
-    twoToneStyle: fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
+    twoToneStyle: vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
       ? 'Center band'
       : 'Lower body',
     cabPaint: fordStudio || ['C10', 'K10'].includes(vehicle.model)
@@ -1204,6 +1220,7 @@ export function normalize(input: unknown): Configuration {
   if (v.views.side.studio?.paintScene) c.twoToneStyle = v.views.side.studio.rockerPaint
     ? pick(raw.twoToneStyle, ['Center band', 'Rocker'], 'Center band')
     : 'Center band';
+  if (pack?.upperCab) c.twoToneStyle = 'Upper cab';
   if (v.views.side.studio?.solidOnly) {
     c.paintMode = 'Solid';
     c.contrastRoof = false;
@@ -1212,11 +1229,12 @@ export function normalize(input: unknown): Configuration {
 }
 export function summary(c: Configuration): Record<string, string> {
   const v = vehicles.find((v) => v.id === c.vehicleId)!;
+  const upperCab = v.model === '3100' && c.paintMode === 'Two-tone';
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === c.wheelId);
   return {
     Vehicle: `${v.year}${v.yearEnd ? `–${v.yearEnd}` : ''} ${v.manufacturer} ${v.model}`,
     'Exterior trim': 'As pictured; custom requests to be discussed',
-    'Ride height': v.model === '3100' ? 'Stock height' : v.model === 'K5' && c.stance === 'stock' ? 'As pictured' : v.views.side.studio?.stanceRoots
+    'Ride height': v.model === 'K5' && c.stance === 'stock' ? 'As pictured' : v.views.side.studio?.stanceRoots
       ? pickupStanceOptions.find((s) => s.id === c.stance)?.label || 'Stock'
       : v.model === 'Bronco' ? 'As pictured (lifted)' : 'As pictured',
     Paint: v.views.side.studio?.fixedAppearance
@@ -1224,8 +1242,8 @@ export function summary(c: Configuration): Record<string, string> {
       : `${c.color} · ${c.finish} · ${c.paintMode}${c.paintMode === 'Two-tone' ? ` / ${c.secondaryColor}` : ''}`,
     'Two-tone pattern':
       c.paintMode === 'Two-tone' ? c.twoToneStyle : 'Not applicable',
-    [v.model === 'Bronco' ? 'Front cab roof' : 'Contrasting roof']: v.model === 'Bronco' ? 'Body color (fixed steel roof)' : c.contrastRoof ? c.roofColor : 'No',
-    'Cab paint coverage': c.contrastRoof ? ['C10', 'K10'].includes(v.model) && v.year >= 1973 ? 'Roof and cab back; door window frames stay body color' : c.cabPaint : 'Body color',
+    [v.model === 'Bronco' ? 'Front cab roof' : 'Contrasting roof']: v.model === 'Bronco' ? 'Body color (fixed steel roof)' : upperCab ? c.secondaryColor : c.contrastRoof ? c.roofColor : 'No',
+    'Cab paint coverage': upperCab ? 'Roof and pillars' : c.contrastRoof ? ['C10', 'K10'].includes(v.model) && v.year >= 1973 ? 'Roof and cab back; door window frames stay body color' : c.cabPaint : 'Body color',
     Wheels: titan7Package?.wheel ?? kmcWheelOptions.find((wheel) => wheel.id === c.wheelId)?.label ?? (c.wheelId === 'baja-black'
       ? 'American Racing Baja - Black'
       : c.wheelId === 'baja-polished'

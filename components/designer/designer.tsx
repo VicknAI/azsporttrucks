@@ -443,7 +443,7 @@ export function Designer({ children }: { children?: ReactNode }) {
           </div>
           <p className="design-note">
             {vehicle.model === '3100'
-              ? '1950s Advance Design styling at stock height. Includes 1955 First Series. Choose a solid color in gloss or satin.'
+              ? 'Advance Design through 1955 First Series. Choose solid paint or a contrasting upper cab at stock height or 2″ lower.'
               : fixedAppearance
               ? '1972 K10 reference artwork, shared with the 1971 body style. Paint, chrome trim, wheels, tires, and stance stay as pictured.'
               : vehicle.views.side.studio?.solidOnly
@@ -678,7 +678,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                         />
                       )}
                       <ColorField
-                        label="Secondary color"
+                        label={vehicle.model === '3100' ? 'Upper cab color' : 'Secondary color'}
                         value={config.secondaryColor}
                         onChange={(value) => update({ secondaryColor: value })}
                       />
@@ -738,13 +738,17 @@ export function Designer({ children }: { children?: ReactNode }) {
                   <Choice
                     label="Ride height"
                     value={config.stance}
-                    options={vehicle.model === 'K5'
+                    options={vehicle.model === '3100'
+                      ? pickupStanceOptions.filter(({ id }) => id === 'stock' || id === 'drop2')
+                      : vehicle.model === 'K5'
                       ? pickupStanceOptions.map((stance) => stance.id === 'stock' ? { ...stance, label: 'As pictured' } : stance)
                       : pickupStanceOptions}
                     onChange={(stance) => update({ stance })}
                   />
                   <p className="design-note">
-                    {vehicle.model === 'K5'
+                    {vehicle.model === '3100'
+                      ? 'The 2″ lower preview includes a five-window cab and cream artillery wheels. Ride height is illustrative.'
+                      : vehicle.model === 'K5'
                        ? loweredK5
                          ? config.stance === 'frame'
                            ? 'Laying frame shows the Blazer parked with air suspension fully lowered and street tires.'
