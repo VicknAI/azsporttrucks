@@ -1019,28 +1019,24 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
     stanceOffsets: { stock: 0, drop2: 10, drop4: 20, frame: 48 },
   };
 
-// Paths follow the lower body and wheel openings in the 768 × 512 lowered
+// Paths follow the lower body and wheel openings in the 768 × 512 stock
 // artwork. Offsets are measured in scene pixels, keeping tire contact fixed.
 const advanceDesignDrop = {
   side: {
-    stockEdge: 'M0 378 H55 L61 372 C86 371 75 300 142 300 C207 300 198 372 219 387 L260 389 L519 385 L523 380 C550 382 518 298 599 298 C659 298 652 359 672 364 L720 357 L768 358',
-    drop2: 8, drop4: 8, frame: 18,
-    edge: 'M0 392 H60 L88 382 C94 335 111 318 145 318 C186 318 198 343 214 396 L220 404 L532 400 L536 392 C541 341 556 319 598 319 C635 319 649 351 660 376 L715 368 L768 378',
+    edge: 'M0 378 H55 L61 372 C86 371 75 300 142 300 C207 300 198 372 219 387 L260 389 L519 385 L523 380 C550 382 518 298 599 298 C659 298 652 359 672 364 L720 357 L768 358',
+    drop2: 8, drop4: 16, frame: 39,
   },
   'front-quarter': {
-    stockEdge: 'M0 392 L87 395 Q265 411 338 408 L354 393 C381 382 372 297 418 297 C463 297 461 386 469 394 L486 394 L639 364 C666 361 645 276 679 276 C701 276 701 325 706 333 L768 325',
-    drop2: 10, drop4: 10, frame: 36,
-    edge: 'M0 403 L94 408 Q220 418 340 417 C365 408 366 318 411 317 C450 313 449 376 456 410 L478 410 L637 381 C643 334 645 299 672 299 C693 300 694 331 699 353 L768 348',
+    edge: 'M0 392 L87 395 Q265 411 338 408 L354 393 C381 382 372 297 418 297 C463 297 461 386 469 394 L486 394 L639 364 C666 361 645 276 679 276 C701 276 701 325 706 333 L768 325',
+    drop2: 10, drop4: 20, frame: 44,
   },
   'rear-quarter': {
-    stockEdge: 'M0 341 L53 339 C52 301 59 270 77 270 C111 270 110 355 125 363 L146 368 L302 384 L310 378 C316 327 315 288 351 288 C404 288 400 369 423 377 L490 379 Q535 383 741 362 H768',
-    drop2: 10, drop4: 10, frame: 36,
-    edge: 'M0 350 L60 344 C62 303 70 279 89 281 C119 282 121 365 133 373 L323 388 C329 335 334 302 361 303 C405 304 410 378 432 385 L497 385 Q605 384 741 369 H768',
+    edge: 'M0 341 L53 339 C52 301 59 270 77 270 C111 270 110 355 125 363 L146 368 L302 384 L310 378 C316 327 315 288 351 288 C404 288 400 369 423 377 L490 379 Q535 383 741 362 H768',
+    drop2: 10, drop4: 20, frame: 44,
   },
   front: {
-    stockEdge: 'M0 404 L171 404 Q384 415 593 404 H768',
-    drop2: 11, drop4: 11, frame: 33,
-    edge: 'M0 405 L177 405 Q385 418 591 405 L768 405',
+    edge: 'M0 404 L171 404 Q384 415 593 404 H768',
+    drop2: 11, drop4: 22, frame: 42,
   },
 };
 
@@ -1072,28 +1068,17 @@ vehicles.push({
     studio: {
       root: `/designer/studio/chevrolet-3100-v1/${view}`,
       paintScene: true,
-      // The original five-window artwork directory keeps its legacy URL.
-      stanceRoots: {
-        drop2: `/designer/studio/chevrolet-3100-v1/${view}`,
-        drop4: `/designer/studio/chevrolet-3100-v1/drop2/${view}`,
-        frame: `/designer/studio/chevrolet-3100-v1/drop2/${view}`,
-      },
+      stanceRoots: Object.fromEntries(['drop2', 'drop4', 'frame'].map((stance) => [
+        stance, `/designer/studio/chevrolet-3100-v1/${view}`,
+      ])),
       bodyDrop: advanceDesignDrop[view],
       // Follow the cab beltline, keeping the hood in the primary paint.
       upperCab: {
-        stock: {
-          side: 'M246 193 L259 209 L447 206 V60 H246 Z',
-          'front-quarter': 'M260 173 Q350 152 458 186 L580 184 V50 H260 Z',
-          'rear-quarter': 'M177 184 Q320 171 492 181 V30 H177 Z',
-          front: 'M223 171 C248 140 517 140 545 171 V20 H223 Z',
-        }[view],
-        fiveWindow: {
-          side: 'M240 218 L250 242 L461 240 V110 H240 Z',
-          'front-quarter': 'M249 198 Q340 179 438 211 L453 224 L569 222 V70 H249 Z',
-          'rear-quarter': 'M178 199 Q330 196 494 199 V55 H178 Z',
-          front: 'M227 189 C245 151 516 151 537 189 V35 H227 Z',
-        }[view],
-      },
+        side: 'M246 193 L259 209 L447 206 V60 H246 Z',
+        'front-quarter': 'M260 173 Q350 152 458 186 L580 184 V50 H260 Z',
+        'rear-quarter': 'M177 184 Q320 171 492 181 V30 H177 Z',
+        front: 'M223 171 C248 140 517 140 545 171 V20 H223 Z',
+      }[view],
       width: 768, height: 512, viewport: [0, 0, 768, 512],
       shadow: { cx: 384, cy: 430, rx: 340, ry: 15 },
       wheels: [],
