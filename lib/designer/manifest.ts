@@ -1072,9 +1072,12 @@ vehicles.push({
     studio: {
       root: `/designer/studio/chevrolet-3100-v1/${view}`,
       paintScene: true,
-      stanceRoots: Object.fromEntries(['drop2', 'drop4', 'frame'].map((stance) => [
-        stance, `/designer/studio/chevrolet-3100-v1/${stance === 'drop2' ? '' : 'drop2/'}${view}`,
-      ])),
+      // The original five-window artwork directory keeps its legacy URL.
+      stanceRoots: {
+        drop2: `/designer/studio/chevrolet-3100-v1/${view}`,
+        drop4: `/designer/studio/chevrolet-3100-v1/drop2/${view}`,
+        frame: `/designer/studio/chevrolet-3100-v1/drop2/${view}`,
+      },
       bodyDrop: advanceDesignDrop[view],
       // Follow the cab beltline, keeping the hood in the primary paint.
       upperCab: {
