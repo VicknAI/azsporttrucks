@@ -7,7 +7,7 @@ export type StudioPack = {
   /** This pack includes an aligned mask below the lower body molding. */
   rockerPaint?: boolean;
   /** Single two-tone layout clipped to painted metal in this view. */
-  rockerOnly?: { path: string; offsets: Record<string, number> };
+  rockerOnly?: 'mask' | { path: string; offsets: Record<string, number> };
   solidOnly?: boolean;
   bodyDrop?: { edge: string; drop2: number; drop4: number; frame: number };
   upperCab?: string;
@@ -78,8 +78,12 @@ export function renderStudio(
   if (pack.paintScene) {
     const scene = wheelScene ?? `${root}/studio.png`;
     const rocker = c.paintMode === 'Two-tone' && (pack.rockerOnly || (c.twoToneStyle === 'Rocker' && pack.rockerPaint));
+    const rockerClip = pack.rockerOnly === 'mask' ? undefined : pack.rockerOnly;
     const cabPath = pack.upperCab;
-    const masks = pack.solidOnly || cabPath ? ['paint'] : pack.rockerOnly ? ['paint', 'cab', 'roof'] : ['paint', 'center-band', 'cab', 'roof', ...(rocker ? ['rocker'] : [])];
+    const masks = pack.solidOnly || cabPath ? ['paint'] : [
+      'paint', ...(pack.rockerOnly ? [] : ['center-band']), 'cab', 'roof',
+      ...(rocker && !rockerClip ? ['rocker'] : []),
+    ];
     const roofColor = pack.openTopRoot
       ? c.roof === 'Body-color top' ? c.color : c.roof === 'Black top' ? '#171717' : '#e5e7e7'
       : c.roofColor;
@@ -101,15 +105,15 @@ export function renderStudio(
     const cabDefinition = cabPath && c.paintMode === 'Two-tone'
       ? `<clipPath id="${prefix}-upper-cab-mask"><path d="${cabPath}"/></clipPath>`
       : '';
-    const rockerDefinition = rocker && pack.rockerOnly
-      ? `<clipPath id="${prefix}-rocker-mask"><path d="${pack.rockerOnly.path}" transform="translate(0 ${pack.rockerOnly.offsets[c.stance] ?? 0})"/></clipPath>`
+    const rockerDefinition = rocker && rockerClip
+      ? `<clipPath id="${prefix}-rocker-mask"><path d="${rockerClip.path}" transform="translate(0 ${rockerClip.offsets[c.stance] ?? 0})"/></clipPath>`
       : '';
     const tint = (name: string, color: string) => {
       const channels = [1, 3, 5].map(
         (i) => Number.parseInt(color.slice(i, i + 2), 16) / 255,
       );
       const filter = `<filter id="${prefix}-${name}-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${channels.map((n, i) => `<feFunc${['R', 'G', 'B'][i]} type="table" tableValues="0 ${n / 3} ${(n * 2) / 3} ${n} ${c.finish === 'Gloss' ? 1 : n + (1 - n) * 0.45}"/>`).join('')}</feComponentTransfer></filter>`;
-      const clipped = name === 'upper-cab' || (name === 'rocker' && pack.rockerOnly);
+      const clipped = name === 'upper-cab' || (name === 'rocker' && rockerClip);
       const mask = clipped ? 'paint' : name;
       const layer = `${filter}<g mask="url(#${prefix}-${mask}-mask)"><use href="#${prefix}-texture" filter="url(#${prefix}-${name}-tint)"/></g>`;
       const repairs = pack.paintRepairs;

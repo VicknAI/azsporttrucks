@@ -1199,15 +1199,15 @@ test('1971–1972 C10 front-quarter paint repairs follow the body independently 
   }
 });
 
-test('1967 and 1968 C10 use only Rocker for two-tone builds, shared links and exports', async () => {
+test('1967 and 1968 C10 and K10 use only Rocker for two-tone builds, shared links and exports', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const { readShare, shareHash } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
-  for (const year of [1967, 1968]) {
-    const vehicle = vehicles.find((v) => v.id === `Chevrolet-C10-${year}`);
+  for (const model of ['C10', 'K10']) for (const year of [1967, 1968]) {
+    const vehicle = vehicles.find((v) => v.id === `Chevrolet-${model}-${year}`);
     const initial = defaultConfiguration(vehicle);
     assert.equal(initial.twoToneStyle, 'Rocker');
     assert.equal(initial.paintMode, 'Solid');
-    for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+    for (const stance of model === 'K10' ? ['stock'] : ['stock', 'drop2', 'drop4', 'frame']) {
       for (const wheelId of availableWheelIds(vehicle, { ...initial, stance })) {
         const legacy = { ...normalize(initial), stance, wheelId, paintMode: 'Two-tone', twoToneStyle: 'Center band',
           secondaryColor: '#fcbe42', contrastRoof: true, roofColor: '#234567' };
@@ -1217,8 +1217,9 @@ test('1967 and 1968 C10 use only Rocker for two-tone builds, shared links and ex
         for (const view of views) {
           const svg = renderSvg(c, view);
           assert.match(svg, /-rocker-tint/);
-          assert.match(svg, /clip-path="url\(#[^"]+-rocker-mask\)"/);
-          assert.doesNotMatch(svg, /center-band|rocker-mask\.png/);
+          assert.doesNotMatch(svg, /center-band/);
+          assert.equal(svg.includes('rocker-mask.png'), model === 'K10');
+          if (model === 'C10') assert.match(svg, /clip-path="url\(#[^"]+-rocker-mask\)"/);
           assert.doesNotMatch(renderSvg({ ...c, paintMode: 'Solid' }, view), /rocker-tint/);
           const embedded = await embedArtwork(svg, async () => 'data:image/png;base64,AAAA');
           assert.ok(!embedded.includes('/designer/'));
@@ -1301,7 +1302,8 @@ test('all 1967–1987 K10 groups retain Rocker across year changes, cab colors, 
   for (const vehicle of trucks) {
     lastBuild = normalize({ ...lastBuild, vehicleId: vehicle.id });
     assert.equal(lastBuild.twoToneStyle, 'Rocker', `Year transition lost Rocker: ${vehicle.id}`);
-    assert.equal(defaultConfiguration(vehicle).twoToneStyle, 'Center band');
+    const rockerOnly = [1967, 1968].includes(vehicle.year);
+    assert.equal(defaultConfiguration(vehicle).twoToneStyle, rockerOnly ? 'Rocker' : 'Center band');
     for (const contrastRoof of [false, true])
     for (const wheelId of availableWheelIds(vehicle, lastBuild)) {
       const c = normalize({ ...lastBuild, wheelId, contrastRoof, color: '#205381', secondaryColor: '#f1eee5', roofColor: '#e5e7e7' });
@@ -1319,8 +1321,10 @@ test('all 1967–1987 K10 groups retain Rocker across year changes, cab colors, 
         assert.ok(!/<filter id="[^"]+-center-band-tint"/.test(svg));
         assert.equal(/-(?:roof|cab)-tint"/.test(svg), contrastRoof);
         assert.notEqual(svg, renderSvg({ ...c, secondaryColor: '#bc252c' }, view));
-        for (const other of [{ ...c, paintMode: 'Solid' }, { ...c, twoToneStyle: 'Center band' }])
-          assert.ok(!renderSvg(other, view).includes('rocker-mask.png'));
+        assert.ok(!renderSvg({ ...c, paintMode: 'Solid' }, view).includes('rocker-mask.png'));
+        const legacy = { ...c, twoToneStyle: 'Center band' };
+        assert.equal(renderSvg(legacy, view).includes('rocker-mask.png'), rockerOnly);
+        assert.equal(readShare(shareHash(legacy)).twoToneStyle, rockerOnly ? 'Rocker' : 'Center band');
         if (!exportedRoots.has(pack.root)) {
           const embedded = await embedArtwork(svg, async (path) => {
             const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));

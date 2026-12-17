@@ -937,6 +937,10 @@ for (const view of views) {
 // vehicle families cannot inherit a paint region traced for a different body.
 for (const vehicle of vehicles.filter((vehicle) => ['K10', 'K5'].includes(vehicle.model)))
   for (const view of views) vehicle.views[view].studio!.rockerPaint = true;
+// Early K10s use their existing four-wheel-drive Rocker masks exclusively.
+for (const vehicle of [k10Studio1967, k10Studio1968])
+  for (const view of views) vehicle.views[view].studio!.rockerOnly = 'mask';
+
 // Both early C10s share the same lower crease. Follow the vertical shift
 // of each view's body mask, keeping the secondary paint below the tailgate.
 const earlyC10Rocker = {
