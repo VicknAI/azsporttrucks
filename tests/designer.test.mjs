@@ -1259,6 +1259,33 @@ test('1969–1970 K10 keeps its original tires, body and paint edges across whee
   }
 });
 
+test('1967–1972 C10 tire gaps are shaded only inside the affected lowered views', async () => {
+  const trucks = vehicles.filter((v) => v.model === 'C10' && v.year <= 1972);
+  assert.equal(trucks.length, 4);
+  for (const truck of trucks) for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+    const base = normalize({ vehicleId: truck.id, stance, color: '#176572', paintMode: 'Two-tone' });
+    for (const view of views) {
+      const expected = view === 'side' ? stance !== 'stock' : view !== 'front' && stance === 'frame';
+      const wheels = availableWheelIds(truck, base);
+      assert.equal(wheels.length, 5);
+      const paths = new Set();
+      for (const wheelId of wheels) {
+        const svg = renderSvg({ ...base, wheelId }, view);
+        const layer = svg.match(/<path data-layer="wheel-well-shadow"[^>]+\/>/)?.[0];
+        assert.equal(Boolean(layer), expected, [truck.id, view, stance, wheelId].join(' '));
+        if (!layer) continue;
+        paths.add(layer);
+        assert.ok(svg.indexOf('data-layer="reference-artwork"') < svg.indexOf(layer));
+        assert.ok(svg.indexOf(layer) < svg.indexOf('data-layer="paint-mask"'));
+        assert.ok(renderSvg({ ...base, wheelId, paintMode: 'Solid' }, view).includes(layer));
+        const exported = await embedArtwork(svg, async () => 'data:image/png;base64,AAAA');
+        assert.ok(exported.includes(layer));
+      }
+      assert.equal(paths.size, expected ? 1 : 0);
+    }
+  }
+});
+
 test('1971–1972 C10 side center band follows the lower molding at every height', () => {
   const vehicle = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972');
   const { path } = vehicle.views.side.studio.centerBandMaskExtension;

@@ -1177,6 +1177,40 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
     },
   };
 
+// The early C10 scenes share the same slivers of studio floor inside the
+// wheel wells across all five wheel choices. Each body family has different
+// tire edges. Stop the shadow at the bottom of each lowered fender.
+for (const truck of vehicles.filter((v) => v.model === 'C10' && v.year <= 1972)) {
+  const early = truck.year <= 1968;
+  truck.views.side.studio!.wheelWellShadows = early ? {
+    drop2: 'M83 309 H89 Q88 321 92 329 H85 Z M645 310 H651 L648 326 H642 Z M220 325 H226 V330 H220 Z',
+    drop4: 'M83 309 H89 Q88 324 96 338 H89 Z M645 310 H651 L645.5 334 H639 Z M220 333 H226 V338 H220 Z M204 336 H208 L201 344 H198 Z',
+    frame: [
+      'M85 320 L89 318 Q93 338 108 353 Q89 344 85 320 Z',
+      'M200 336 H207 L201 345 H196 Z M220 354 H227 V359 H220 Z',
+      'M644 317 L649 322 Q643 344 624 355 H620 Q639 341 644 317 Z',
+    ].join(' '),
+  } : {
+    drop2: 'M83 311 H88 L90 326 H84 Z M634 315 H639 L637 328 H631 Z M217 323 H224 V328 H217 Z',
+    drop4: 'M82 311 H88 Q88 322 93 334 H87 Z M634 315 H640 L634.5 336 H628 Z M217 331 H224 V336 H217 Z',
+    frame: [
+      'M83.5 319 L88 315 Q91 334 104 351 Q88 342 83.5 319 Z',
+      'M190 342 H194 L191 346 H188 Z M217 353 H224 V358 H217 Z',
+      'M633 314 L638 319 Q634 346 608 359 H605 Q629 344 633 314 Z',
+    ].join(' '),
+  };
+  truck.views['front-quarter'].studio!.wheelWellShadows = {
+    frame: early
+      ? 'M686 297 Q697 300 694 323 Q690 342 666 354 Q686 333 686 297 Z'
+      : 'M680 301 Q693 313 683 334 Q677 347 662 353 Q680 332 680 301 Z',
+  };
+  truck.views['rear-quarter'].studio!.wheelWellShadows = {
+    frame: early
+      ? 'M549 317 H559 Q556 344 542 358 Q549 342 549 317 Z M696 278 C705 286 706 310 685 322 Q696 301 696 278 Z'
+      : 'M543 307 H550.5 Q551 334 538 348 Q543 330 543 307 Z M687 280 C697 286 696 316 676 328 Q687 307 687 280 Z',
+  };
+}
+
 // The lower molding rises toward the tail. Extend the band up to the
 // chrome on each painted panel, using the side view's own ride-height offsets.
 vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
