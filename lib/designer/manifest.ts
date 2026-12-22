@@ -1020,12 +1020,148 @@ for (const firstYear of [1969, 1971]) {
 // Fill the exposed source paint above the 1969–1970 K10 side molding.
 // The three contours follow the fender, door and bed separately, preserving
 // their seams and the chrome strip below; other views retain their own masks.
-vehicles.find((vehicle) => vehicle.id === 'Chevrolet-K10-1969-1970')!
-  .views.side.studio!.paintMaskExtension = [
+const k10Pair = vehicles.find((vehicle) => vehicle.id === 'Chevrolet-K10-1969-1970')!;
+const k10Side = k10Pair.views.side.studio!;
+k10Side.paintMaskExtension = [
     'M59 216H263V221.5C204 221.2 127 222.2 70 225.4Q64 225.7 59.5 227.8Z',
     'M264 216H425V221.2L410 221H264Z',
     'M430 215H731L733.5 220.7L729 220H565L480 220.2H430Z',
   ].join(' ');
+
+// Carry the color around the headlight bezel and up to the underside of
+// the brightwork. Both the primary paint and Center band use this edge.
+const k10Front = k10Pair.views['front-quarter'].studio!;
+const k10Molding = [
+  'M327.9 206.1 Q331.5 208.6 339 208.8 L405 208.9 L488 210.3 L583 212.9 L583 219 H331.5 Z',
+  'M585.5 212.7 L622 212.9 L730 214.8 V220 H585.5 Z',
+  'M327.9 206.1 L337 208.8 V276 L335 276 Q330.5 241 327.9 206.1 Z',
+  'M334 274 H360 L363 278.6 L335.5 278.6 Z',
+  'M361 277 L366 263 Q391 215 420 218 Q445 219 458 268 L452 270 Q439 234 417 232 Q391 235 366 278 Z',
+  'M640 266 Q653 228 669 229 Q687 229 694 261 L687 262 Q681 239 669 239 Q658 239 642 267 Z',
+].join(' ');
+k10Front.paintMaskExtension = [
+  k10Molding,
+  'M310 194 H329 V205 Q326 197.5 310 196.3 Z',
+  'M326 199 H360 V202.4 Q334 201 328 206 Z',
+  'M468 164 H478 V171 H468 Z',
+].join(' ');
+k10Front.centerBandMaskExtension = {
+  path: k10Molding,
+  stanceOffsets: { stock: 0 },
+};
+k10Front.cabMaskExtension =
+  'M462 159 L479 158 V167.7 L471 167 Q467 165 459 164.2 L454 164 Q459 162.5 462 159 Z';
+// Keep the chrome mirror and inner wheel wells neutral. The stock rim
+// has a stray patch of paint above the rear hub in two views.
+k10Front.detailOverlay = {
+  file: `${k10Front.root}/studio.png`,
+  clipPath: [
+    '<path d="M508.5 151.5 H532.6 V172.4 L517 167.4 L512 171.2 L505 185.3 L494 183.5 L492.6 180.3 L508.5 169 Z"/>',
+    '<path d="M435 157 H456 V160 H435 Z M653 297 H681 V321 H653 Z"/>',
+    '<path d="M365.3 278 C378 250 395 227.5 416 227.5 C436 227.5 454 258 457.5 302 L451 302 Q427 267 365.3 282 Z"/>',
+    '<path d="M640 267 Q654 234.1 669 234.1 Q686 234.1 691.2 266 L691.2 289 H685 Q680 269 640 273 Z"/>',
+  ].join(''),
+  offset: [0, 0],
+  size: [768, 512],
+  saturation: 0,
+};
+k10Side.detailOverlay = {
+  file: `${k10Side.root}/studio.png`,
+  clipPath: '<path d="M562 305 H603 V322 H562 Z"/>',
+  offset: [0, 0],
+  size: [768, 512],
+};
+
+// The original replacement scenes include offset hubs. Use registered
+// wheel faces from the same camera angle and axle, retaining the 1969–70
+// truck, tires and sidewall lettering. Coordinates are in a 768 × 512 view.
+const k10WheelFaces = {
+  side: [
+    { source: [133, 332, 36.3, 36.3], target: [160.6, 339.6, 33.6, 33.6] },
+    { source: [594, 330.6, 35.6, 35.6], target: [588, 341.4, 32.8, 32.8] },
+  ],
+  'front-quarter': [
+    { source: [420, 359.5, 31.9, 50.4], target: [416.4, 352.8, 26.1, 42.2] },
+    { source: [673.8, 328, 22.3, 42], target: [665, 333.7, 16.7, 33.1] },
+  ],
+  'rear-quarter': [
+    { source: [487, 324, 28.5, 49.5], target: [523.6, 348.6, 14.8, 44.4] },
+    { source: [704, 292, 22.4, 41.3], target: [671, 334, 10.4, 36.8] },
+  ],
+} satisfies Partial<Record<View, StudioPack['wheelFaces']>>;
+for (const view of ['side', 'front-quarter', 'rear-quarter'] as const) {
+  const pack = k10Pair.views[view].studio!;
+  const source = view === 'side' ? squarebodyK10 : squarebody1986;
+  pack.wheelScenes = source.views[view].studio!.wheelScenes;
+  pack.wheelFaces = k10WheelFaces[view];
+}
+
+// Both square-body Blazers have the same wheel openings. Preserve the
+// stock tire contact patches and let the fenders cover the rims at each drop.
+// Face coordinates refer to the original 768 × 512 camera views.
+const blazerWheels = {
+  side: {
+    openings: [
+      'M0 316 H63.5 L64 307 C65 249 69 241 127 241 C199 241 201 241 212 309 L221 324 L494 323',
+      'C503 245 502 245 551 245 H606 C647 245 647 248 657 313 L680 316 H768 V512 H0 Z',
+    ].join(' '),
+    liner: 'M52 231 H220 V306 L52 314 Z M480 235 H665 V311 L480 302 Z',
+    gaps: 'M48 243 H101 C65 284 56 348 90 397 H48 Z M608 240 H675 V394 H618 C653 365 650 294 608 240 Z',
+    offsets: { drop2: 10, drop4: 20, frame: 77 },
+    faces: [
+      { source: [135.5, 316, 51, 52], target: [133.6, 339.6, 53, 55], tilt: 0 },
+      { source: [593.5, 316, 51, 52], target: [576.7, 339.6, 53, 55], tilt: 0 },
+    ],
+    stock: [[133.6, 339.6, 40, 41], [576.7, 339.6, 40, 41]],
+  },
+  'front-quarter': {
+    openings: [
+      'M0 318 L69 335 L111 343 L114 349 L162 353 L163 348 Q294 368 306 355 L312 351 Q335 351 339 335 C347 303 342 265 366 259 C386 254 416 251 429 252 C448 252 449 273 449 295 Q451 330 438 339 L438 345 L566 320',
+      'L596 313 Q614 309 618 295 C628 266 621 239 644 236 Q669 232 685 232 C700 232 700 244 700 260 Q700 286 694 291 L728 288 L768 268 V512 H0 Z',
+    ].join(' '),
+    liner: 'M390 239 H453 V337 L390 345 Z M636 220 H704 V288 L636 294 Z',
+    gaps: 'M420 227 H457 V439 H402 C443 405 451 323 414 297 Z M666 210 H713 V385 H654 C691 360 698 292 666 255 Z',
+    offsets: { drop2: 12, drop4: 24, frame: 88 },
+    faces: [
+      { source: [420, 333.5, 38.2, 59.5], target: [389.3, 368.8, 43.2, 63.7], tilt: 5 },
+      { source: [420, 333.5, 38.2, 59.5], target: [657.3, 321.4, 27.2, 51.6], tilt: 4 },
+    ],
+    stock: [[389.3, 368.8, 33, 48.5], [657.3, 321.4, 20.5, 39]],
+  },
+  'rear-quarter': {
+    openings: [
+      'M0 303 L129 314 L133 328 L177 330 L178 321 Q297 331 310 318 H350 C380 315 368 250 396 242 Q410 236 459 236 C480 236 481 246 481 275 Q481 308 467 315 V319 L515 315',
+      'L632 301 Q650 296 655 271 C664 246 660 218 678 215 Q691 212 711 213 Q732 212 727 257 L724 277 L740 277 L768 265 V512 H0 Z',
+    ].join(' '),
+    liner: 'M420 220 H490 V309 L420 316 Z M670 195 H738 V273 L670 278 Z',
+    gaps: 'M438 220 H498 V409 H438 C470 378 476 303 438 262 Z M702 192 H742 V365 H694 C727 337 728 275 702 239 Z',
+    offsets: { drop2: 11, drop4: 22, frame: 80 },
+    faces: [
+      { source: [420, 333.5, 38.2, 59.5], target: [421.2, 343.4, 38.7, 62], tilt: 4 },
+      { source: [420, 333.5, 38.2, 59.5], target: [690.2, 306.2, 27.4, 51], tilt: 5 },
+    ],
+    stock: [[421.2, 343.4, 30.3, 47.5], [690.2, 306.2, 21, 39.5]],
+  },
+} satisfies Partial<Record<View, NonNullable<StudioPack['loweredWheels']> & {
+  stock: [number, number, number, number][];
+}>>;
+
+for (const vehicle of laterK5s) for (const view of ['side', 'front-quarter', 'rear-quarter'] as const) {
+  const pack = vehicle.views[view].studio!;
+  const { stock, ...lowered } = blazerWheels[view];
+  pack.loweredWheels = lowered;
+  pack.wheelFaces = k10WheelFaces[view].map(({ source }, i) => ({ source, target: stock[i], tilt: lowered.faces[i].tilt }));
+  // Both three-quarter shots show the same side of the wheel. Use the
+  // larger unobstructed street rim for both axles and set perspective above.
+  const street = squarebodyC10Groups[0].views[view === 'side' ? 'side' : 'front-quarter'].studio!.wheelScenes!;
+  for (const scenes of [pack.wheelScenes!, pack.openTopWheelScenes!]) {
+    for (const [id, choices] of Object.entries(scenes)) {
+      const donor = choices.stock ? k10Pair.views[view].studio!.wheelScenes! : street;
+      for (const stance of Object.keys(choices)) choices[stance] = donor[id].stock;
+    }
+  }
+}
+
 // Close the front fender return, door seams and A-pillar down to the
 // window sill. The front three-quarter packs have their own vertical offsets.
 vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
@@ -1039,6 +1175,19 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
       ].join(' '),
       cab: 'M461 171 H479 L477 180 L491 181 V186 H475 C469 186 467 179 451 177 Q458 176 461 171 Z',
     },
+  };
+
+// The lower molding rises toward the tail. Extend the band up to the
+// chrome on each painted panel, using the side view's own ride-height offsets.
+vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
+  .views.side.studio!.centerBandMaskExtension = {
+    path: [
+      'M44 272 H92 V285.2 H56 V283 H44 Z',
+      'M196 270 H429 V279.3 H332 L306 280.2 H202 Z',
+      'M433 269 H535 V277.6 H496 L481 278.2 H433 Z',
+      'M634 268 H734 V274.5 H685 L674 275.6 H634 Z',
+    ].join(' '),
+    stanceOffsets: { stock: 0, drop2: 8, drop4: 16, frame: 38 },
   };
 
 // Carry the 1971–1972 rear center band to the lower side molding and bottom

@@ -186,7 +186,10 @@ test('available Baja and KMC wheels remain selected across 4WD years, paint layo
       const version = retouchedEarlySquarebody ? 'v5' : retouchedBaja ? 'v4' : retouchedKmc || retouchedBlackBaja || (v.model === 'Bronco' && roof === 'Top off' && view === 'rear-quarter')
         ? 'v3' : (v.model === 'Bronco' && view === 'front-quarter') || (v.model === 'K5' && v.year <= 1972 && view === 'side')
         ? 'v2' : v.model === 'K10' && v.year === 1973 ? 'v4' : v.model === 'K10' && ([1975, 1977].includes(v.year) || v.year >= 1981) ? 'v2' : 'v1';
-      const expectedFolder = folder.replace('-v1/', `-${version}/`);
+      const faceVersion = (v.id === 'Chevrolet-K10-1969-1970' || (v.model === 'K5' && v.year >= 1973)) && view !== 'front'
+        ? view === 'side' || wheelId === 'baja-polished' ? 'v4' : 'v3'
+        : version;
+      const expectedFolder = folder.replace('-v1/', `-${faceVersion}/`);
       assert.ok(scenes[wheelId].stock.includes(expectedFolder));
       const svg = renderSvg(c, view);
       assert.ok(svg.includes(scenes[wheelId].stock));
@@ -649,11 +652,39 @@ test('1973–1975 K5 selections retain independent roof, height and wheel artwor
           const root = stance === 'stock'
             ? `/designer/studio/chevrolet-k5-${years}-color-v2/${top}/${view}`
             : `/designer/studio/chevrolet-k5-${years}-street-stance-v2/${top}/${stance}/${view}`;
-          const scene = wheelId === 'street-temp' ? `${root}/studio.png`
-            : stance === 'stock' ? `/designer/wheels/chevrolet-k5-${years}-${stockWheels[wheelId]}-v1/${top}/${view}.png`
-            : `/designer/wheels/chevrolet-k5-${years}-${wheelId.startsWith('torq-thrust') ? 'torq' : 'rocket-attack'}-v1/${top}/${wheelId.slice(-2)}/${stance}/${view}.png`;
           const svg = renderSvg(c, view);
-          assert.ok(svg.includes(`data-layer="reference-artwork" href="${scene}"`));
+          const replacement = wheelId !== 'street-temp';
+          const faces = replacement && view !== 'front';
+          const grounded = stance !== 'stock' && view !== 'front';
+          const reference = !replacement || faces ? `${root}/studio.png`
+            : stance === 'stock' ? `/designer/wheels/chevrolet-k5-${years}-${stockWheels[wheelId]}-v1/${top}/front.png`
+            : `/designer/wheels/chevrolet-k5-${years}-${wheelId.startsWith('torq-thrust') ? 'torq' : 'rocket-attack'}-v1/${top}/${wheelId.slice(-2)}/${stance}/front.png`;
+          assert.ok(svg.includes(`data-layer="reference-artwork" href="${reference}"`));
+          assert.equal(svg.includes('data-layer="grounded-wheels"'), grounded);
+          assert.equal(svg.includes('data-layer="wheel-faces"'), faces);
+          if (grounded) {
+            assert.ok(svg.includes(`/designer/studio/chevrolet-k5-${years}-color-v2/${top}/${view}/studio.png`));
+            const offsets = { side: [10, 20, 77], 'front-quarter': [12, 24, 88], 'rear-quarter': [11, 22, 80] };
+            const offset = offsets[view][['drop2', 'drop4', 'frame'].indexOf(stance)];
+            assert.ok(svg.includes(`transform="translate(0 ${offset})"`));
+          }
+          if (faces) {
+            const centers = {
+              side: [[133.6, 339.6], [576.7, 339.6]],
+              'front-quarter': [[389.3, 368.8], [657.3, 321.4]],
+              'rear-quarter': [[421.2, 343.4], [690.2, 306.2]],
+            };
+            assert.equal(svg.match(/<use href="#truck-rims"/g)?.length, 2);
+            for (const [x, y] of centers[view]) assert.ok(svg.includes(`<ellipse cx="${x}" cy="${y}"`));
+            const pack = vehicle.views[view].studio;
+            const scenes = roof === 'Top off' ? pack.openTopWheelScenes : pack.wheelScenes;
+            const source = scenes[wheelId][stance];
+            assert.ok(svg.includes(`id="truck-rims" href="${source}"`));
+            if (grounded) {
+              assert.ok(source.includes(wheelId.startsWith('torq-') ? '-torq-' : '-rocket-attack-'));
+              assert.ok(source.includes(`/${wheelId.slice(-2)}/stock/`));
+            }
+          }
           for (const file of ['paint-texture', 'paint-mask', 'center-band-mask', 'cab-mask', 'roof-mask'])
             assert.ok(svg.includes(`${root}/${file}.png`));
           assert.ok(!svg.includes(`/${roof === 'Top off' ? 'top-on' : 'top-off'}/`));
@@ -666,6 +697,14 @@ test('1973–1975 K5 selections retain independent roof, height and wheel artwor
             const embedded = await embedArtwork(svg, async (path) => {
               exportedAssets.add(path);
               const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+              if (path.endsWith('.webp')) {
+                assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+                assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+                assert.equal(bytes.toString('ascii', 12, 16), 'VP8 ');
+                assert.equal(bytes.readUInt16LE(26) & 0x3fff, 1536);
+                assert.equal(bytes.readUInt16LE(28) & 0x3fff, 1024);
+                return `data:image/webp;base64,${bytes.toString('base64')}`;
+              }
               assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
               assert.equal(bytes.readUInt32BE(16), 768);
               assert.equal(bytes.readUInt32BE(20), 512);
@@ -676,7 +715,9 @@ test('1973–1975 K5 selections retain independent roof, height and wheel artwor
         }
       }
     }
-    assert.equal(exportedAssets.size, 640);
+    // Six base layers per truck, top, stance and view, plus head-on wheel
+    // scenes, three angles of 4WD rims and two angles of street rims.
+    assert.equal(exportedAssets.size, 64 * 6 + 64 + 3 * 4 + 2 * 4);
   } finally {
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
     else delete globalThis.localStorage;
@@ -1172,6 +1213,65 @@ test('paired K10 years load legacy shared links and saved drafts without losing 
   } finally {
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
     else delete globalThis.localStorage;
+  }
+});
+
+test('1969–1970 K10 keeps its original tires, body and paint edges across wheel selections', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const vehicle = vehicles.find((v) => v.id === 'Chevrolet-K10-1969-1970');
+  const initial = normalize({ vehicleId: vehicle.id, contrastRoof: true, paintMode: 'Two-tone' });
+  const hubs = {
+    side: [[160.6, 339.6], [588, 341.4]],
+    'front-quarter': [[416.4, 352.8], [665, 333.7]],
+    'rear-quarter': [[523.6, 348.6], [671, 334]],
+  };
+  const wheels = availableWheelIds(vehicle, initial);
+  assert.equal(wheels.length, 5);
+  for (const view of views) for (const wheelId of wheels) {
+    const pack = vehicle.views[view].studio;
+    const config = { ...initial, wheelId };
+    const svg = renderSvg(config, view);
+    const replacement = wheelId !== 'street-temp' && view !== 'front';
+    assert.equal(svg.includes('data-layer="wheel-faces"'), replacement);
+    if (view !== 'front') {
+      assert.ok(svg.includes(`data-layer="reference-artwork" href="${pack.root}/studio.png"`));
+      if (replacement) {
+        assert.equal(svg.match(/<use href="#truck-rims"/g)?.length, 2);
+        for (const [x, y] of hubs[view]) assert.ok(svg.includes(`<ellipse cx="${x}" cy="${y}"`));
+      }
+    }
+    if (view === 'front-quarter') {
+      assert.ok(pack.paintMaskExtension.includes(pack.centerBandMaskExtension.path));
+      assert.ok(svg.includes(pack.cabMaskExtension));
+      assert.ok(!renderSvg({ ...config, contrastRoof: false }, view).includes(pack.cabMaskExtension));
+      for (const twoToneStyle of ['Center band', 'Rocker']) {
+        const preview = renderSvg({ ...config, twoToneStyle }, view);
+        assert.ok(preview.includes(pack.paintMaskExtension));
+        assert.equal(preview.includes('-rocker-tint'), twoToneStyle === 'Rocker');
+        assert.equal(preview.includes('-center-band-tint'), twoToneStyle === 'Center band');
+      }
+    }
+    const embedded = await embedArtwork(svg, async (path) => {
+      const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+      return `data:image/${path.endsWith('.webp') ? 'webp' : 'png'};base64,${bytes.toString('base64')}`;
+    });
+    assert.ok(!embedded.includes('/designer/'));
+  }
+});
+
+test('1971–1972 C10 side center band follows the lower molding at every height', () => {
+  const vehicle = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972');
+  const { path } = vehicle.views.side.studio.centerBandMaskExtension;
+  for (const [stance, offset] of Object.entries({ stock: 0, drop2: 8, drop4: 16, frame: 38 })) {
+    const base = normalize({ vehicleId: vehicle.id, stance, paintMode: 'Two-tone', twoToneStyle: 'Center band' });
+    for (const wheelId of availableWheelIds(vehicle, base)) {
+      const c = { ...base, wheelId };
+      const svg = renderSvg(c, 'side');
+      assert.ok(svg.includes(`mask="url(#truck-paint-mask)"><path d="${path}" transform="translate(0 ${offset})"`));
+      assert.ok(svg.includes('-center-band-tint'));
+      assert.ok(!renderSvg({ ...c, paintMode: 'Solid' }, 'side').includes('-center-band-tint'));
+      assert.ok(!renderSvg(c, 'rear-quarter').includes(path));
+    }
   }
 });
 

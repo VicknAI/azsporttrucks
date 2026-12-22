@@ -13,6 +13,21 @@ export type StudioPack = {
   upperCab?: string;
   /** Precisely traced missing body paint, in this pack's source coordinates. */
   paintMaskExtension?: string;
+  /** Place only the metal rims from wheelScenes over the stock studio scene. */
+  wheelFaces?: {
+    source: [cx: number, cy: number, rx: number, ry: number];
+    target: [cx: number, cy: number, rx: number, ry: number];
+    tilt?: number;
+  }[];
+  /** Reveal the fixed tire and floor behind the translated wheel arches. */
+  loweredWheels?: {
+    openings: string;
+    /** The liner follows the fender while the gaps follow the fixed tire outlines. */
+    liner: string;
+    gaps: string;
+    offsets: Record<string, number>;
+    faces: NonNullable<StudioPack['wheelFaces']>;
+  };
   /** Additional cab coverage in source coordinates, bounded by the body paint mask. */
   cabMaskExtension?: string;
   /** Extra center-band coverage, clipped to painted metal at each ride height. */
@@ -76,7 +91,23 @@ export function renderStudio(
     ? `<g data-layer="detail-overlay"><defs><clipPath id="${prefix}-detail-clip" clipPathUnits="userSpaceOnUse">${overlay.clipPath}</clipPath>${detailTone}</defs><image href="${overlay.file}" x="${overlay.offset[0]}" y="${overlay.offset[1]}" width="${overlay.size[0]}" height="${overlay.size[1]}" clip-path="url(#${prefix}-detail-clip)"${detailTone ? ` filter="url(#${prefix}-detail-tone)"` : ''}/></g>`
     : '';
   if (pack.paintScene) {
-    const scene = wheelScene ?? `${root}/studio.png`;
+    const lowered = pack.loweredWheels;
+    const offset = lowered?.offsets[c.stance];
+    const fixedTires = lowered && offset !== undefined;
+    const faces = wheelScene && (fixedTires ? lowered.faces : pack.wheelFaces);
+    const scene = wheelScene && !faces ? wheelScene : `${root}/studio.png`;
+    const rims = faces
+      ? `<g data-layer="wheel-faces"><defs><image id="${prefix}-rims" href="${wheelScene}" width="${width}" height="${height}"/></defs>${faces.map(({ source, target, tilt }, index) => {
+          const [sx, sy, sw, sh] = source;
+          const [cx, cy, rx, ry] = target;
+          const id = `${prefix}-rim-${index}`;
+          const rotation = tilt ? ` transform="rotate(${tilt} ${cx} ${cy})"` : '';
+          return `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g${rotation} clip-path="url(#${id})"><use href="#${prefix}-rims" transform="translate(${cx} ${cy}) scale(${rx / sw} ${ry / sh}) translate(${-sx} ${-sy})"/></g>`;
+        }).join('')}</g>`
+      : '';
+    const wheels = fixedTires
+      ? `<g data-layer="grounded-wheels"><clipPath id="${prefix}-openings"><path d="${lowered.openings}" transform="translate(0 ${offset})"/></clipPath><clipPath id="${prefix}-liner"><path d="${lowered.liner}" transform="translate(0 ${offset})"/></clipPath><g clip-path="url(#${prefix}-openings)"><image href="${openTop ? pack.openTopRoot : pack.root}/studio.png" width="${width}" height="${height}"/><path d="${lowered.gaps}" fill="#09090b" clip-path="url(#${prefix}-liner)"/>${rims}</g></g>`
+      : rims;
     const rocker = c.paintMode === 'Two-tone' && (pack.rockerOnly || (c.twoToneStyle === 'Rocker' && pack.rockerPaint));
     const rockerClip = pack.rockerOnly === 'mask' ? undefined : pack.rockerOnly;
     const cabPath = pack.upperCab;
@@ -132,7 +163,7 @@ export function renderStudio(
     const ground = shift && drop
       ? `<defs><clipPath id="${prefix}-body"><path d="${drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
       : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/><g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${ground ? '</g>' : ''}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/><g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : ''}</svg>`;
   }
   if (pack.fixedAppearance) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} red and white reference artwork"><image data-layer="reference-artwork" href="${root}/studio.png" width="${width}" height="${height}"/>${detailOverlay}</svg>`;
