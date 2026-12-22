@@ -1001,19 +1001,20 @@ for (const vehicle of vehicles.filter((vehicle) => vehicle.model === 'K10' && ve
   }
 }
 
-// Pair the early C10 selections only after their exact-year paint, stance and
-// wheel packs are wired. Each pair already shares identical artwork/defaults.
-for (const firstYear of [1969, 1971]) {
-  const firstIndex = vehicles.findIndex((vehicle) => vehicle.id === `Chevrolet-C10-${firstYear}`);
+// Group matching years after the individual paint, stance and wheel packs
+// are wired and the later K5s have inherited the 1972 template.
+for (const [model, firstYear] of [['C10', 1969], ['C10', 1971], ['K5', 1971]] as const) {
+  const prefix = `Chevrolet-${model}`;
+  const firstIndex = vehicles.findIndex((vehicle) => vehicle.id === `${prefix}-${firstYear}`);
   const first = vehicles[firstIndex];
   const lastYear = firstYear + 1;
-  const id = `Chevrolet-C10-${firstYear}-${lastYear}`;
-  for (const year of [firstYear, lastYear]) legacyVehicleGroups.set(`Chevrolet-C10-${year}`, id);
+  const id = `${prefix}-${firstYear}-${lastYear}`;
+  for (const year of [firstYear, lastYear]) legacyVehicleGroups.set(`${prefix}-${year}`, id);
   vehicles.splice(firstIndex, 2, {
     ...first,
     id,
     yearEnd: lastYear,
-    label: `${firstYear}–${lastYear} C10`,
+    label: `${firstYear}–${lastYear} ${model}`,
   });
 }
 

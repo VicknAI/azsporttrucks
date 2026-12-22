@@ -161,7 +161,7 @@ test('available Baja and KMC wheels remain selected across 4WD years, paint layo
     'kmc-impact-beadlock-machined': ['KMC Impact Forged Beadlock - Raw Machined', '-kmc-impact-beadlock-v1/'],
   };
   const supported = vehicles.filter((v) => Object.keys(wheelExpectations).some((id) => v.views.side.studio?.wheelScenes?.[id]));
-  assert.equal(supported.filter((v) => v.model !== 'Bronco').length, 19);
+  assert.equal(supported.filter((v) => v.model !== 'Bronco').length, 18);
   for (const vehicle of supported.filter((v) => v.model !== 'Bronco')) {
     assert.ok(Object.keys(wheelExpectations).every((id) => vehicle.views.side.studio.wheelScenes[id]));
   }
@@ -283,12 +283,12 @@ process.on('exit', () => {
     rmSync(resolved, { recursive: true, force: true });
 });
 test('exact years and vehicle year groups have distinct manifests and four anchor packs', () => {
-  assert.equal(vehicles.length, 34);
-  assert.equal(new Set(vehicles.map((v) => v.id)).size, 34);
+  assert.equal(vehicles.length, 33);
+  assert.equal(new Set(vehicles.map((v) => v.id)).size, 33);
   for (const [model, years] of [
     ['C10', [1967, 1968, 1980]],
     ['K10', [1967, 1968, 1980]],
-    ['K5', [1969, 1970, 1971, 1972, 1975]],
+    ['K5', [1969, 1970, 1975]],
     ['F-100', [1978, 1979]],
     ['F-150', [1978, 1979]],
     ['Bronco', [1979]],
@@ -561,12 +561,13 @@ test('all lowered K5 years retain street wheels and roof-specific paint layers i
         color: '#386c47', secondaryColor: '#e8dfca', finish: paintMode === 'Solid' ? 'Gloss' : 'Satin',
       };
       const c = normalize(input);
-      for (const [key, value] of Object.entries(input)) assert.equal(c[key], value);
+      const expected = year < 1971 ? input : { ...input, vehicleId: 'Chevrolet-K5-1971-1972' };
+      for (const [key, value] of Object.entries(expected)) assert.equal(c[key], value);
       assert.equal(c.direction, 'Lowered');
       assert.equal(summary(c)['Ride height'], label);
       assert.equal(summary(c)['K5 roof'], roof);
       assert.deepEqual(readShare(shareHash(c)), c);
-      savedDraft = JSON.stringify(c);
+      savedDraft = JSON.stringify(input);
       assert.deepEqual(readDraft(), c);
       const sourceYear = year <= 1970 ? 1970 : 1972;
       const top = roof === 'Top off' ? 'top-off' : 'top-on';
@@ -1172,6 +1173,29 @@ test('paired C10 years migrate legacy builds without changing paint, wheels, hei
   }
 });
 
+test('paired K5 years show one 1971–1972 option and keep both years’ builds', () => {
+  const blazers = vehicles.filter((v) => v.model === 'K5');
+  assert.deepEqual(blazers.map((v) => v.label), [
+    '1969 K5', '1970 K5', '1971–1972 K5', '1973–1974 K5', '1975 K5',
+  ]);
+  const id = 'Chevrolet-K5-1971-1972';
+  for (const vehicleId of ['Chevrolet-K5-1971', 'Chevrolet-K5-1972', id])
+  for (const [stance, roof, wheelId] of [
+    ['stock', 'White top', 'baja-polished'],
+    ['drop4', 'Top off', 'rocket-attack-18'],
+  ]) {
+    const selection = { vehicleId, stance, roof, wheelId, color: '#386c47', view: 'rear-quarter' };
+    assert.equal(resolveVehicleId(vehicleId), id);
+    const build = readShare(shareHash(selection));
+    assert.deepEqual(build, normalize({ ...selection, vehicleId: id }));
+    assert.equal(build.vehicleId, id);
+    assert.equal(summary(build).Vehicle, '1971–1972 Chevrolet K5');
+    assert.equal(build.wheelId, wheelId);
+    assert.equal(build.roof, roof);
+    for (const view of views) assert.ok(renderSvg(build, view).includes('/chevrolet-k5-1972-'));
+  }
+});
+
 test('paired K10 years load legacy shared links and saved drafts without losing customization', async () => {
   const { readDraft, draftKey } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
   assert.deepEqual(vehicles.filter((v) => v.model === 'K10').map((v) => v.label), [
@@ -1475,7 +1499,7 @@ test('every K5 Rocker pattern follows the selected roof, height and wheels in sh
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const exportedRoots = new Set();
   const blazers = vehicles.filter((vehicle) => vehicle.model === 'K5');
-  assert.equal(blazers.length, 6);
+  assert.equal(blazers.length, 5);
   for (const vehicle of blazers)
   for (const roof of vehicle.roofOptions)
   for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
