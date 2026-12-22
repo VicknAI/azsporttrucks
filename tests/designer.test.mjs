@@ -283,8 +283,8 @@ process.on('exit', () => {
     rmSync(resolved, { recursive: true, force: true });
 });
 test('exact years and vehicle year groups have distinct manifests and four anchor packs', () => {
-  assert.equal(vehicles.length, 33);
-  assert.equal(new Set(vehicles.map((v) => v.id)).size, 33);
+  assert.equal(vehicles.length, 38);
+  assert.equal(new Set(vehicles.map((v) => v.id)).size, 38);
   for (const [model, years] of [
     ['C10', [1967, 1968, 1980]],
     ['K10', [1967, 1968, 1980]],
@@ -504,7 +504,7 @@ test('all K5 years retain colors and embed the paired studio artwork offline', a
 test('K5 ride-height transitions offer only wheels with matching roof and stance artwork', () => {
   const stockWheels = ['street-temp', 'baja-polished', 'baja-black', 'kmc-impact-monoblock-machined', 'kmc-impact-beadlock-machined'];
   const streetWheels = ['street-temp', 'torq-thrust-18', 'torq-thrust-20', 'rocket-attack-18', 'rocket-attack-20'];
-  for (const vehicle of vehicles.filter((v) => v.model === 'K5')) {
+  for (const vehicle of vehicles.filter((v) => v.model === 'K5' && v.year <= 1975)) {
     const initial = defaultConfiguration(vehicle);
     assert.equal(initial.stance, 'stock');
     assert.equal(initial.wheelId, 'street-temp');
@@ -1177,6 +1177,7 @@ test('paired K5 years show one 1971–1972 option and keep both years’ builds'
   const blazers = vehicles.filter((v) => v.model === 'K5');
   assert.deepEqual(blazers.map((v) => v.label), [
     '1969 K5', '1970 K5', '1971–1972 K5', '1973–1974 K5', '1975 K5',
+    '1976–1980 K5', '1981–1988 K5', '1989–1991 K5', '1992–1994 K5',
   ]);
   const id = 'Chevrolet-K5-1971-1972';
   for (const vehicleId of ['Chevrolet-K5-1971', 'Chevrolet-K5-1972', id])
@@ -1389,7 +1390,7 @@ test('1971–1972 K10 Center band and Rocker paint retain the refined rear pack 
   for (const view of views)
     assert.equal(target.views[view].studio.root, `/designer/studio/chevrolet-k10-1972-color-v${view === 'rear-quarter' ? 5 : 4}/${view}`);
   for (const vehicle of vehicles) {
-    const supported = ['K10', 'K5'].includes(vehicle.model);
+    const supported = ['K10', 'K5', 'OBS'].includes(vehicle.model);
     assert.equal(normalize({ vehicleId: vehicle.id, twoToneStyle: 'Rocker' }).twoToneStyle, supported || (vehicle.model === 'C10' && [1967, 1968].includes(vehicle.year)) ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : 'Center band');
     for (const view of views) assert.equal(!!vehicle.views[view].studio.rockerPaint, supported);
   }
@@ -1495,10 +1496,10 @@ test('all 1967–1987 K10 groups retain Rocker across year changes, cab colors, 
     assert.equal(normalize({ vehicleId: `Chevrolet-K10-${year}`, twoToneStyle: 'Rocker' }).twoToneStyle, 'Rocker');
 });
 
-test('every K5 Rocker pattern follows the selected roof, height and wheels in shares and exports', async () => {
+test('1969–1975 K5 Rocker patterns follow the selected roof, height and wheels in shares and exports', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const exportedRoots = new Set();
-  const blazers = vehicles.filter((vehicle) => vehicle.model === 'K5');
+  const blazers = vehicles.filter((vehicle) => vehicle.model === 'K5' && vehicle.year <= 1975);
   assert.equal(blazers.length, 5);
   for (const vehicle of blazers)
   for (const roof of vehicle.roofOptions)
@@ -1627,6 +1628,50 @@ test('approved pickup scenes preserve editable paints across shares and offline 
     }
 });
 
+
+test('OBS and later Blazers keep supported paint and roof options in shares and four offline views', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const additions = vehicles.filter((v) => v.model === 'OBS' || (v.model === 'K5' && v.year >= 1976));
+  assert.deepEqual(additions.map((v) => v.id), [
+    'Chevrolet-K5-1976-1980', 'Chevrolet-K5-1981-1988', 'Chevrolet-K5-1989-1991',
+    'Chevrolet-K5-1992-1994', 'Chevrolet-OBS-1988-2002',
+  ]);
+  const roots = new Set();
+  for (const vehicle of additions) {
+    const hardtop = vehicle.model === 'K5' && vehicle.year <= 1991;
+    assert.deepEqual(vehicle.roofOptions, hardtop ? ['White top', 'Black top', 'Body-color top'] : []);
+    const initial = defaultConfiguration(vehicle);
+    const c = normalize({ ...initial, stance: 'frame', roof: 'Top off', wheelId: 'rocket-attack-18' });
+    assert.equal(c.roof, hardtop ? 'White top' : 'Not applicable');
+    assert.equal(c.stance, 'stock');
+    assert.deepEqual(availableWheelIds(vehicle, c), ['street-temp']);
+    assert.equal(c.wheelId, 'street-temp');
+    assert.equal(summary(c).Vehicle, vehicle.label.replace(' ', ' Chevrolet '));
+    for (const view of views) {
+      const root = vehicle.views[view].studio.root;
+      roots.add(root);
+      for (const twoToneStyle of ['Rocker', 'Center band']) {
+        const build = normalize({ ...c, view, paintMode: 'Two-tone', twoToneStyle, roof: 'Black top', contrastRoof: true });
+        assert.equal(build.contrastRoof, vehicle.model === 'OBS');
+        assert.equal(build.twoToneStyle, twoToneStyle);
+        assert.deepEqual(readShare(shareHash(build)), build);
+        const svg = renderSvg(build, view);
+        assert.notEqual(svg, renderSvg({ ...build, secondaryColor: '#143550' }, view));
+        if (hardtop) assert.notEqual(svg, renderSvg({ ...build, roof: 'Body-color top' }, view));
+        assert.equal(svg.includes('/roof-mask.png'), hardtop || vehicle.model === 'OBS');
+        const offline = await embedArtwork(svg, async (path) => {
+          assert.ok(path.startsWith(root + '/'));
+          const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+          assert.equal(bytes.readUInt32BE(16), 768);
+          assert.equal(bytes.readUInt32BE(20), 512);
+          return `data:image/png;base64,${bytes.toString('base64')}`;
+        });
+        assert.ok(!offline.includes('/designer/'));
+      }
+    }
+  }
+  assert.equal(roots.size, 20);
+});
 
 test('3100 four ride heights preserve solid and upper cab paint in shares and exports', async () => {
   const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);

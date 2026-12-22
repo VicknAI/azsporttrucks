@@ -4,6 +4,8 @@ export type StudioPack = {
   root: string;
   fixedAppearance?: boolean;
   paintScene?: boolean;
+  /** Newer studio sets can include a roof mask without a separate full-cab mask. */
+  roofMask?: 'rear-hardtop' | 'cab-roof' | 'none';
   /** This pack includes an aligned mask below the lower body molding. */
   rockerPaint?: boolean;
   /** Single two-tone layout clipped to painted metal in this view. */
@@ -116,13 +118,16 @@ export function renderStudio(
     const rockerClip = pack.rockerOnly === 'mask' ? undefined : pack.rockerOnly;
     const cabPath = pack.upperCab;
     const masks = pack.solidOnly || cabPath ? ['paint'] : [
-      'paint', ...(pack.rockerOnly ? [] : ['center-band']), 'cab', 'roof',
+      'paint', ...(pack.rockerOnly ? [] : ['center-band']),
+      ...(pack.roofMask ? [] : ['cab']),
+      ...(pack.roofMask === 'none' ? [] : ['roof']),
       ...(rocker && !rockerClip ? ['rocker'] : []),
     ];
-    const roofColor = pack.openTopRoot
+    const hardtop = pack.openTopRoot || pack.roofMask === 'rear-hardtop';
+    const roofColor = hardtop
       ? c.roof === 'Body-color top' ? c.color : c.roof === 'Black top' ? '#171717' : '#e5e7e7'
       : c.roofColor;
-    const roofTint = pack.openTopRoot ? c.roof !== 'Top off' : c.contrastRoof;
+    const roofTint = hardtop ? c.roof !== 'Top off' : c.contrastRoof;
     const maskDefinitions = masks.map((name) => {
       const extension = roofTint && pack.cabMaskExtension && (name === 'cab' || name === 'roof')
         ? `<path d="${pack.cabMaskExtension}" fill="white" mask="url(#${prefix}-paint-mask)"/>`
@@ -167,7 +172,7 @@ export function renderStudio(
     const ground = shift && drop
       ? `<defs><clipPath id="${prefix}-body"><path d="${drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
       : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/>${wells}<g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!pack.openTopRoot && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : ''}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/>${wells}<g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!hardtop && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : ''}</svg>`;
   }
   if (pack.fixedAppearance) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} red and white reference artwork"><image data-layer="reference-artwork" href="${root}/studio.png" width="${width}" height="${height}"/>${detailOverlay}</svg>`;

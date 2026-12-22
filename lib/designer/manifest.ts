@@ -1301,6 +1301,47 @@ vehicles.push({
   }])) as Record<View, ViewManifest>,
 });
 
+// One representative body per year group. Only offer options with artwork in all four views.
+for (const [model, year, yearEnd, color, secondaryColor, label] of [
+  ['K5', 1976, 1980, '#286453', '#f5edda', 'Evergreen / ivory'],
+  ['K5', 1981, 1988, '#203f66', '#c4c9cf', 'Navy / silver'],
+  ['K5', 1989, 1991, '#9d2331', '#eae5d9', 'Garnet / ivory'],
+  ['K5', 1992, 1994, '#146267', '#c6c4bb', 'Teal / pewter'],
+  ['OBS', 1988, 2002, '#b71c22', '#cacaca', 'Sport red'],
+] as const) {
+  const years = `${year}-${yearEnd}`;
+  const pickup = model === 'OBS';
+  const hardtop = !pickup && year < 1992;
+  const root = `/designer/studio/chevrolet-${model.toLowerCase()}-${years}-color-v1`;
+  vehicles.push({
+    id: `Chevrolet-${model}-${years}`,
+    manufacturer: 'Chevrolet', model, year, yearEnd,
+    label: `${year}–${yearEnd} ${model}`,
+    directions: [pickup ? 'Lowered' : 'Lifted'],
+    contrastingRoof: pickup,
+    roofOptions: hardtop ? ['White top', 'Black top', 'Body-color top'] : [],
+    roofDescription: hardtop ? 'Choose a color for the rear hardtop. The steel cab above the front seats stays body color.' : undefined,
+    interiorDescription: pickup ? undefined : 'Gray interior as pictured',
+    trim: trimOptions,
+    packages: [{ id: 'unverified', label: 'As pictured', verified: false, selections: { ...baseTrim } }],
+    referencePaint: { label, color, secondaryColor, contrastRoof: false, paintMode: pickup ? 'Solid' : 'Two-tone' },
+    views: Object.fromEntries(views.map((view): [View, ViewManifest] => [view, {
+      assetRoot: `/designer/final/Chevrolet/${model}/${years}/${view}`,
+      background: null, body: null, paintMask: null, frontEnd: null,
+      trim: null, roof: null, topOffInterior: null, foregroundMask: null,
+      anchors: geometry[view].anchors.map((anchor) => ({ ...anchor })),
+      studio: {
+        root: `${root}/${view}`,
+        paintScene: true, rockerPaint: true,
+        roofMask: hardtop ? 'rear-hardtop' : pickup ? 'cab-roof' : 'none',
+        width: 768, height: 512, viewport: [0, 0, 768, 512],
+        shadow: { cx: 384, cy: 430, rx: 340, ry: 15 },
+        wheels: [],
+      },
+    }])) as Record<View, ViewManifest>,
+  });
+}
+
 /** Resolve supported current IDs and explicit legacy aliases without a fallback. */
 export function resolveVehicleId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -1349,7 +1390,7 @@ export function defaultConfiguration(vehicle = vehicles[0]): Configuration {
     roofColor: vehicle.referencePaint?.secondaryColor ?? '#e5e7e7',
     finish: 'Gloss',
     paintMode: vehicle.referencePaint?.paintMode ?? (fordStudio || vehicle.views.side.studio?.solidOnly || blueK10 || greenK10 || seafoam1967 || blue1968 || (vehicle.model === 'K5' && vehicle.year <= 1970) ? 'Solid' : vehicle.views.side.studio?.paintScene ? 'Two-tone' : 'Solid'),
-    twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
+    twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'OBS' || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
       ? 'Center band'
       : 'Lower body',
     cabPaint: fordStudio || ['C10', 'K10'].includes(vehicle.model)

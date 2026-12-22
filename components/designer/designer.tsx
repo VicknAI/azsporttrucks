@@ -444,6 +444,12 @@ export function Designer({ children }: { children?: ReactNode }) {
           <p className="design-note">
             {vehicle.model === '3100'
               ? 'Advance Design through 1955 First Series. Choose solid paint or a contrasting upper cab and compare four ride heights.'
+              : vehicle.model === 'OBS'
+              ? 'Regular cab, short box. This GMT400 preview uses a Fleetside bed and the pictured wheels and ride height.'
+              : vehicle.model === 'K5' && vehicle.year >= 1976
+              ? vehicle.roofOptions.length
+                ? 'Try solid paint, a center band, or contrasting rockers. The rear hardtop has its own color. Wheels and ride height stay as pictured.'
+                : 'Full-size two-door Blazer with a fixed steel roof. Try solid paint, a center band, or contrasting rockers. Wheels and ride height stay as pictured.'
               : fixedAppearance
               ? '1972 K10 reference artwork, shared with the 1971 body style. Paint, chrome trim, wheels, tires, and stance stay as pictured.'
               : vehicle.views.side.studio?.solidOnly
