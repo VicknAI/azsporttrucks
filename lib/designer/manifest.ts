@@ -1243,6 +1243,36 @@ for (const vehicle of laterK5s) for (const view of ['side', 'front-quarter', 're
   }
 }
 
+// These quarter views have an extra piece of the original rim baked into the
+// aftermarket scenes. Keep the stance-specific rally tires and project a clean
+// wheel from the 1971 C10 onto each bead. Both cameras see the lip on the right.
+// The Blazers above still reference their original unmodified donor locations.
+const c10QuarterTargets = {
+  early: {
+    'front-quarter': [[423.7, 333.5, 33.6, 59.3, 1], [657, 313.5, 22.5, 47.8, 1.5]],
+    'rear-quarter': [[692.8, 288, 21, 48, 1.5], [480, 309.8, 28.2, 60.3, 1.5]],
+  },
+  late: {
+    'front-quarter': [[416.5, 343, 32.4, 58.3, 1], [670.5, 315.5, 22, 47, 1.5]],
+    'rear-quarter': [[704, 282.5, 20.2, 46.6, 1.5], [484, 304, 28.2, 57.8, 1.5]],
+  },
+} as const;
+const cleanC10Wheels = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972')!
+  .views['front-quarter'].studio!.wheelScenes!;
+for (const truck of squarebodyC10Groups) {
+  for (const view of ['front-quarter', 'rear-quarter'] as const) {
+    const pack = truck.views[view].studio!;
+    const positions = c10QuarterTargets[truck.year < 1981 ? 'early' : 'late'][view];
+    pack.wheelFaces = positions.map(([x, y, rx, ry, tilt]) => ({
+      source: [405.3, 323.5, 32.7, 58.8], target: [x, y, rx, ry], tilt,
+    }));
+    for (const [id, stances] of Object.entries(pack.wheelScenes!)) {
+      if (!cleanC10Wheels[id]) continue;
+      for (const stance of Object.keys(stances)) stances[stance] = cleanC10Wheels[id].stock;
+    }
+  }
+}
+
 // Close the front fender return, door seams and A-pillar down to the
 // window sill. The front three-quarter packs have their own vertical offsets.
 vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!

@@ -1093,10 +1093,29 @@ test('square-body C10 groups use independent 2WD art and keep their defaults, pa
         assert.ok(svg.includes(scene));
         assert.ok(svg.includes(`${pack.stanceRoots[stance] ?? pack.root}/paint-mask.png`));
         assert.ok(!svg.includes('/studio.png'));
-        for (const [wheelId, folder] of [['torq-thrust', 'torq'], ['rocket-attack', 'rocket-attack']])
-        for (const size of ['18', '20'])
-          assert.equal(pack.wheelScenes[`${wheelId}-${size}`][stance],
-            `/designer/wheels/chevrolet-c10-${years}-${folder}-v1/${size}/${stance}/${view}.png`);
+        assert.ok(!svg.includes('data-layer="wheel-faces"'));
+        for (const [style, folder] of [['torq-thrust', 'torq'], ['rocket-attack', 'rocket-attack']])
+        for (const size of ['18', '20']) {
+          const wheelId = `${style}-${size}`;
+          const original = `/designer/wheels/chevrolet-c10-${years}-${folder}-v1/${size}/${stance}/${view}.png`;
+          const wheels = renderSvg(normalize({ ...stock, wheelId }), view);
+          if (view === 'side' || view === 'front') {
+            assert.ok(wheels.includes(original));
+            assert.ok(!wheels.includes('data-layer="wheel-faces"'));
+            continue;
+          }
+          const donor = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972').views['front-quarter'].studio;
+          const rim = donor.wheelScenes[wheelId].stock;
+          assert.ok(wheels.includes(scene) && !wheels.includes(original));
+          assert.equal(wheels.split(rim).length - 1, 1);
+          assert.ok(wheels.includes('-rims-arches') && wheels.includes('data-layer="wheel-faces"'));
+          assert.equal(pack.wheelFaces.length, 2);
+          for (const [i, { target: [x, y] }] of pack.wheelFaces.entries()) {
+            const [cx, cy] = pack.rimMount.hubs[i];
+            assert.ok(Math.hypot(cx - x, cy - y) < 2, 'Rim must stay centered on the stock tire');
+            assert.ok(wheels.includes(`-rim-${i}-edge`));
+          }
+        }
       }
       const solid = normalize({ ...initial, paintMode: 'Solid', contrastRoof: false });
       assert.equal(renderSvg(solid, view), renderSvg({ ...solid, secondaryColor: '#aabbcc', roofColor: '#123456' }, view));

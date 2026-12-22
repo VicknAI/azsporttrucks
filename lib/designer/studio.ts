@@ -176,6 +176,10 @@ function renderStaggeredRims(c: Configuration, pack: StudioPack, prefix: string)
     </g>`;
   });
   const faces = `<g data-layer="staggered-rims" data-wheel="${set.id}">${defs}${rims.join('')}</g>`;
+  return clipToFenders(mount, c, id, faces);
+}
+
+function clipToFenders(mount: NonNullable<StudioPack['rimMount']>, c: Configuration, id: string, faces: string) {
   if (!mount.openings) return faces;
   const rise = mount.rise?.[c.stance] ?? 0;
   return `<clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 -${rise})"/></clipPath><g clip-path="url(#${id}-arches)">${faces}</g>`;
@@ -195,8 +199,8 @@ export function renderStudio(
     ? pack.openTopStanceRoots?.[c.stance] ?? pack.openTopRoot!
     : pack.stanceRoots?.[c.stance] ?? pack.root;
   const wheelScenes = openTop ? pack.openTopWheelScenes : pack.wheelScenes;
-  const wheelScene = wheelScenes?.[c.wheelId]?.[c.stance] ??
-    (pack.rimMount ? wheelScenes?.['street-temp']?.[c.stance] : undefined);
+  const tireScene = pack.rimMount ? wheelScenes?.['street-temp']?.[c.stance] : undefined;
+  const wheelScene = wheelScenes?.[c.wheelId]?.[c.stance] ?? tireScene;
   const overlay = pack.detailOverlay?.baseSceneOnly && wheelScene ? undefined : pack.detailOverlay;
   const detailTone = overlay?.saturation === undefined ? ''
     : `<filter id="${prefix}-detail-tone" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="${overlay.saturation}"/></filter>`;
@@ -209,20 +213,30 @@ export function renderStudio(
     const lowered = pack.loweredWheels;
     const offset = lowered?.offsets[c.stance];
     const fixedTires = lowered && offset !== undefined;
-    const faces = wheelScene && (fixedTires ? lowered.faces : pack.wheelFaces);
-    const scene = wheelScene && !faces ? wheelScene : `${root}/studio.png`;
+    const faces = wheelScene && wheelScene !== tireScene && (fixedTires ? lowered.faces : pack.wheelFaces);
+    const scene = wheelScene && !faces ? wheelScene : (tireScene ?? `${root}/studio.png`);
     const rims = faces
       ? `<g data-layer="wheel-faces"><defs><image id="${prefix}-rims" href="${wheelScene}" width="${width}" height="${height}"/></defs>${faces.map(({ source, target, tilt }, index) => {
           const [sx, sy, sw, sh] = source;
           const [cx, cy, rx, ry] = target;
           const id = `${prefix}-rim-${index}`;
           const rotation = tilt ? ` transform="rotate(${tilt} ${cx} ${cy})"` : '';
+          if (tireScene) {
+            // Fade only the rubber around the rim. Keep the metal opaque so
+            // the stock lip can't peek through the smaller 18-inch wheel.
+            return `<defs>
+              <radialGradient id="${id}-edge"><stop offset=".89" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+              <mask id="${id}" maskUnits="userSpaceOnUse" x="${cx - rx}" y="${cy - ry}" width="${2 * rx}" height="${2 * ry}">
+                <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${id}-edge)"/>
+              </mask>
+            </defs><g${rotation} mask="url(#${id})"><use href="#${prefix}-rims" transform="translate(${cx} ${cy}) scale(${rx / sw} ${ry / sh}) translate(${-sx} ${-sy})"/></g>`;
+          }
           return `<clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath><g${rotation} clip-path="url(#${id})"><use href="#${prefix}-rims" transform="translate(${cx} ${cy}) scale(${rx / sw} ${ry / sh}) translate(${-sx} ${-sy})"/></g>`;
         }).join('')}</g>`
       : '';
     const wheels = fixedTires
       ? `<g data-layer="grounded-wheels"><clipPath id="${prefix}-openings"><path d="${lowered.openings}" transform="translate(0 ${offset})"/></clipPath><clipPath id="${prefix}-liner"><path d="${lowered.liner}" transform="translate(0 ${offset})"/></clipPath><g clip-path="url(#${prefix}-openings)"><image href="${openTop ? pack.openTopRoot : pack.root}/studio.png" width="${width}" height="${height}"/><path d="${lowered.gaps}" fill="#09090b" clip-path="url(#${prefix}-liner)"/>${rims}</g></g>`
-      : rims;
+      : rims && pack.rimMount ? clipToFenders(pack.rimMount, c, `${prefix}-rims`, rims) : rims;
     const rocker = c.paintMode === 'Two-tone' && (pack.rockerOnly || (c.twoToneStyle === 'Rocker' && pack.rockerPaint));
     const rockerClip = pack.rockerOnly === 'mask' ? undefined : pack.rockerOnly;
     const cabPath = pack.upperCab;
