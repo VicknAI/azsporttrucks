@@ -38,6 +38,43 @@ export const sizedWheelOptions = [
   { id: 'torq-thrust', label: 'Torq Thrust II', summary: 'American Racing Torq Thrust II' },
   { id: 'rocket-attack', label: 'Rocket Racing Attack — Titanium/Machined', summary: 'Rocket Racing Attack · Titanium/Machined' },
 ];
+// Staggered sets for OBS and square-body C10 pickups. Each tuple is the common
+// diameter, front width and rear width in inches, as listed by the vendor.
+export const staggeredWheelStyles = [
+  {
+    id: 'vn215', label: 'VN215 Torq Thrust II', brand: 'American Racing',
+    url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/american-racing-vn215-torq-thrust-set-88-98-obs-staggered-18-22',
+    sizes: [[20, 8, 10], [22, 9, 11]],
+  },
+  {
+    id: 'u111', label: 'U111 Rambler Gunmetal', brand: 'US Mag',
+    url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-u111-rambler-gunmetal-set-88-98-obs-staggered-18-22',
+    sizes: [[18, 8, 9.5], [20, 8, 9.5], [22, 9, 11]],
+  },
+  {
+    id: 'u121', label: 'U121 Rambler Black', brand: 'US Mag',
+    url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-u121-rambler-black-set-88-98-obs-staggered-18-22',
+    sizes: [[20, 8, 9.5], [22, 9, 11]],
+  },
+  {
+    id: 'uc144', label: 'UC144 OBS Polished', brand: 'US Mag',
+    url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-uc144-obs-polished-set-88-98-obs-staggered-20-22',
+    sizes: [[20, 8, 10], [22, 9, 10.5]],
+  },
+  {
+    id: 'uc143', label: 'UC143 Scottsdale Silver', brand: 'US Mag',
+    url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-uc143-scottsdale-silver-set-88-98-obs-staggered-20-22',
+    c10Url: 'https://azproperformance.com/products/us-mag-uc143-scottsdale-silver-set-63-87-c10-staggered-20-22',
+    sizes: [[20, 8.5, 10], [22, 9, 10.5]],
+  },
+] as const;
+
+export const staggeredWheelSets = staggeredWheelStyles.flatMap((style) =>
+  style.sizes.map(([diameter, front, rear]) => ({
+    id: `${style.id}-${diameter}`, style, diameter, front, rear,
+    label: `${diameter}×${front} front / ${diameter}×${rear} rear`,
+  })),
+);
 export const titan7ProjectPackage = {
   id: 'titan7-tak1-satin-titanium-bfg-project-37',
   label: 'Titan7 T-AK1 — Satin Titanium / 37″ BFG Project',
@@ -804,6 +841,48 @@ squarebody1986.views.side.studio!.cabMaskExtension =
 squarebody1986.views['rear-quarter'].studio!.cabMaskExtension =
   'M535 19 C552 19 567 23 576 31 C570 31 566 33 565 44 L577.73 133.09 L554 131.8 L548 113 C554 111 554 105 553 96 L546 49 C544 41 540 38 535 38 Z';
 
+// C10s use complete photos per stance. Trace each family’s fender openings
+// at full drop, then move just the clip up for the other three heights.
+// The first hub is the front axle, even in the passenger-side rear view.
+const c10Rims = {
+  early: {
+    side: {
+      hubs: [[136, 316.5, 35.6, 37, 0, 0], [591, 317, 35.4, 37, 0, 0]],
+      openings: 'M69 335 Q71 293 105 292 Q146 290 170 294 Q197 295 205 338 V460 H69 Z M520 340 Q529 299 551 297 Q593 290 628 296 Q651 297 661 329 V460 H520 Z',
+      rise: { stock: 58, drop2: 49, drop4: 40, frame: 0 },
+    },
+    'front-quarter': {
+      hubs: [[422.5, 333.5, 23, 41, 2, -1], [656, 313.5, 15.8, 33, 3, -1]],
+      openings: 'M371 391 Q388 387 393 339 C398 306 410 303 438 302 Q471 298 472 322 V470 H371 Z M608 369 Q626 359 635 317 Q640 296 665 296 Q697 290 695 313 V460 H608 Z',
+      rise: { stock: 66, drop2: 55, drop4: 44, frame: 0 },
+    },
+    'rear-quarter': {
+      hubs: [[692.5, 287.5, 15.3, 33.5, 4, -1], [479.5, 309.5, 19.3, 41.5, 3, -1]],
+      openings: 'M422 361 Q439 353 450 311 C460 277 465 276 493 276 Q534 271 532 301 V470 H422 Z M651 355 Q670 349 681 300 Q686 273 701 275 Q723 273 723 292 V446 H651 Z',
+      rise: { stock: 78, drop2: 66, drop4: 54, frame: 0 },
+    },
+    front: { hubs: [] },
+  },
+  late: {
+    side: {
+      hubs: [[130, 315.5, 35.4, 36.9, 0, 0], [592, 316, 35.4, 36.9, 0, 0]],
+      openings: 'M64 338 C67 297 80 294 108 293 H163 Q196 292 200 322 V460 H64 Z M520 340 Q526 296 558 298 Q610 295 637 300 Q659 302 663 335 V460 H520 Z',
+      rise: { stock: 58, drop2: 49, drop4: 40, frame: 0 },
+    },
+    'front-quarter': {
+      hubs: [[416.5, 343, 22.5, 40, 2, -1], [670.5, 315.5, 15.8, 32.5, 2, -1]],
+      openings: 'M360 405 Q373 397 379 355 C386 311 395 306 428 305 Q465 300 464 332 V470 H360 Z M617 366 Q633 363 641 326 Q645 302 668 301 Q708 295 707 315 V460 H617 Z',
+      rise: { stock: 66, drop2: 55, drop4: 44, frame: 0 },
+    },
+    'rear-quarter': {
+      hubs: [[704.5, 282, 14.8, 32, 3, -1], [484, 304.5, 19.7, 39.6, 3, -1]],
+      openings: 'M426 361 Q439 354 451 315 C459 280 466 278 495 278 Q536 275 536 300 V470 H426 Z M665 350 Q679 341 687 302 Q691 277 710 276 Q735 272 733 290 V446 H665 Z',
+      rise: { stock: 78, drop2: 66, drop4: 54, frame: 0 },
+    },
+    front: { hubs: [] },
+  },
+} as const;
+
 // Each square-body C10 has its own 2WD street-tire scenes, aligned paint layers,
 // and wheel/stance variants. K10 cab corrections are baked into these masks.
 const squarebodyC10Groups: Vehicle[] = [
@@ -834,6 +913,7 @@ const squarebodyC10Groups: Vehicle[] = [
       anchors: source.views[view].anchors.map((anchor) => ({ ...anchor })),
       studio: {
         root: `/designer/studio/${family}-color-v1/${view}`,
+        rimMount: c10Rims[source.year < 1981 ? 'early' : 'late'][view],
         paintScene: true,
         width: 768,
         height: 512,
@@ -1301,6 +1381,15 @@ vehicles.push({
   }])) as Record<View, ViewManifest>,
 });
 
+// Center and apparent radii of each original 15-inch wheel including the
+// flange, then tilt and the direction of the barrel in camera space.
+const obsRims = {
+  side: [[150, 329, 33.5, 35, 0, 0], [598.5, 330.5, 31.8, 34, 0, 0]],
+  'front-quarter': [[404.5, 354.5, 24.5, 45, 2, -1], [671, 327.5, 16.4, 36.2, 1, -1]],
+  'rear-quarter': [[98, 318.5, 18.6, 36.5, -2, 1], [383.8, 341.5, 26.1, 42.4, -3, 1]],
+  front: [], // Only the tread is visible head-on.
+} as const;
+
 // Follow the OBS fender lips and lower trim in the 768 × 512 stock artwork.
 // The tires stay on the studio floor as the body moves over them.
 const obsDrop = {
@@ -1371,6 +1460,7 @@ for (const [model, year, yearEnd, color, secondaryColor, label] of [
             .filter(({ id }) => id !== 'stock')
             .map(({ id }) => [id, `${root}/${view}`])),
           bodyDrop: obsDrop[view],
+          rimMount: { hubs: obsRims[view] },
         } : {}),
         roofMask: hardtop ? 'rear-hardtop' : pickup ? 'cab-roof' : 'none',
         width: 768, height: 512, viewport: [0, 0, 768, 512],
@@ -1450,12 +1540,18 @@ export function allowedStances(direction: Direction) {
 
 /** Wheel choices must have artwork for the selected roof and height in every view. */
 export function availableWheelIds(vehicle: Vehicle, c: Pick<Configuration, 'stance' | 'roof'>): string[] {
+  const staggered = views.every((view) => {
+    const pack = vehicle.views[view].studio;
+    return pack?.rimMount?.hubs.length === (view === 'front' ? 0 : 2) &&
+      (c.stance === 'stock' || pack.stanceRoots?.[c.stance]);
+  }) ? staggeredWheelSets.filter(({ style }) => vehicle.model === 'OBS' ||
+    (vehicle.model === 'C10' && 'c10Url' in style)).map(({ id }) => id) : [];
   const scenesFor = (view: View) => {
     const pack = vehicle.views[view].studio;
     return c.roof === 'Top off' && pack?.openTopRoot ? pack.openTopWheelScenes : pack?.wheelScenes;
   };
   return ['street-temp', ...Object.keys(scenesFor('side') ?? {}).filter((id) =>
-    id !== 'street-temp' && views.every((view) => Boolean(scenesFor(view)?.[id]?.[c.stance])))];
+    id !== 'street-temp' && views.every((view) => Boolean(scenesFor(view)?.[id]?.[c.stance]))), ...staggered];
 }
 
 export function normalize(input: unknown): Configuration {
@@ -1542,6 +1638,7 @@ export function normalize(input: unknown): Configuration {
 export function summary(c: Configuration): Record<string, string> {
   const v = vehicles.find((v) => v.id === c.vehicleId)!;
   const upperCab = v.model === '3100' && c.paintMode === 'Two-tone';
+  const staggeredSet = staggeredWheelSets.find((set) => set.id === c.wheelId);
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === c.wheelId);
   return {
     Vehicle: `${v.year}${v.yearEnd ? `–${v.yearEnd}` : ''} ${v.manufacturer} ${v.model}`,
@@ -1556,15 +1653,16 @@ export function summary(c: Configuration): Record<string, string> {
       c.paintMode === 'Two-tone' ? c.twoToneStyle : 'Not applicable',
     [v.model === 'Bronco' ? 'Front cab roof' : 'Contrasting roof']: v.model === 'Bronco' ? 'Body color (fixed steel roof)' : upperCab ? c.secondaryColor : c.contrastRoof ? c.roofColor : 'No',
     'Cab paint coverage': upperCab ? 'Roof and pillars' : c.contrastRoof ? ['C10', 'K10'].includes(v.model) && v.year >= 1973 ? 'Roof and cab back; door window frames stay body color' : c.cabPaint : 'Body color',
-    Wheels: titan7Package?.wheel ?? kmcWheelOptions.find((wheel) => wheel.id === c.wheelId)?.label ?? (c.wheelId === 'baja-black'
+    Wheels: staggeredSet ? `${staggeredSet.style.brand} ${staggeredSet.style.label} · ${staggeredSet.label}`
+      : titan7Package?.wheel ?? kmcWheelOptions.find((wheel) => wheel.id === c.wheelId)?.label ?? (c.wheelId === 'baja-black'
       ? 'American Racing Baja - Black'
       : c.wheelId === 'baja-polished'
       ? 'American Racing Baja · Polished'
       : v.views.side.studio?.wheelScenes && sizedWheelOptions.some((wheel) => c.wheelId.startsWith(`${wheel.id}-`))
       ? `${sizedWheelOptions.find((wheel) => c.wheelId.startsWith(`${wheel.id}-`))!.summary} · ${c.wheelId.endsWith('20') ? '20' : '18'}″`
       : v.model === 'K5' && c.stance !== 'stock' ? 'Street wheels'
-      : v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
-    Tires: titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
+      : v.model === 'OBS' || v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
+    Tires: staggeredSet ? 'Low-profile street tires · confirm size and clearance' : titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
     [v.roofOptions.length && v.model !== 'K5' ? 'Rear hardtop' : 'K5 roof']: v.roofOptions.length ? c.roof : 'Not applicable',
     ...(v.model === 'K5' ? { Interior: v.interiorDescription ?? 'Black dash and roll bar; gray/black patterned seat centers with light outer upholstery' } : {}),
     ...(v.model === 'Bronco' ? { Interior: 'Black vinyl upholstery' } : {}),

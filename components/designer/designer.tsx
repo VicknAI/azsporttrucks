@@ -25,6 +25,8 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   paintPresetsFor,
   kmcWheelOptions,
+  staggeredWheelSets,
+  staggeredWheelStyles,
   titan7Packages,
   sizedWheelOptions,
   pickupStanceOptions,
@@ -236,6 +238,8 @@ export function Designer({ children }: { children?: ReactNode }) {
     (v) => v.manufacturer === vehicle.manufacturer && v.model === vehicle.model,
   );
   const availableWheels = availableWheelIds(vehicle, config);
+  const availableSets = staggeredWheelSets.filter((set) => availableWheels.includes(set.id));
+  const selectedSet = availableSets.find((set) => set.id === config.wheelId);
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === config.wheelId);
   const sizedWheel = sizedWheelOptions.find((wheel) => config.wheelId.startsWith(`${wheel.id}-`));
   const availableSizedWheels = sizedWheelOptions.filter((wheel) => availableWheels.includes(`${wheel.id}-18`));
@@ -499,7 +503,7 @@ export function Designer({ children }: { children?: ReactNode }) {
             {vehicle.model === '3100'
               ? 'Advance Design through 1955 First Series. Choose solid paint or a contrasting upper cab and compare four ride heights.'
               : vehicle.model === 'OBS'
-              ? 'Regular cab, short box, Fleetside bed. Compare four ride heights, try contrasting rockers, or change the cab roof color.'
+              ? 'Regular cab, short box, Fleetside bed. Try contrasting rockers, change the cab roof color, and compare stock or staggered wheels at four ride heights.'
               : vehicle.model === 'K5' && vehicle.year >= 1976
               ? vehicle.roofOptions.length
                 ? 'Try solid paint, a center band, or contrasting rockers. The rear hardtop has its own color. Wheels and ride height stay as pictured.'
@@ -804,7 +808,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                     onChange={(stance) => update({ stance })}
                   />
                   <p className="design-note">
-                    {vehicle.model === '3100' || vehicle.model === 'OBS'
+                    {vehicle.model === '3100'
                       ? 'All four ride heights keep the stock cab, wheels, and tires. Laying frame shows the truck parked with the suspension fully lowered. Heights are illustrative.'
                       : vehicle.model === 'K5'
                        ? loweredK5
@@ -826,15 +830,32 @@ export function Designer({ children }: { children?: ReactNode }) {
               </p>}
             </Category>
             <Category id="wheels" title="04 / Wheels & tires">
-              {vehicle.views.side.studio?.wheelScenes && (
+              {(vehicle.views.side.studio?.wheelScenes || availableSets.length > 0) && (
                 <Choice
                   label="Wheel style"
-                  value={sizedWheel?.id ?? config.wheelId}
+                  value={selectedSet?.style.id ?? sizedWheel?.id ?? config.wheelId}
                   options={[{ id: 'street-temp', label: loweredK5 ? 'Street' : 'Stock' },
                     ...[{ id: 'baja-polished', label: 'American Racing Baja — Polished' }, { id: 'baja-black', label: 'American Racing Baja - Black' }, ...kmcWheelOptions, ...titan7Packages].filter((wheel) => availableWheels.includes(wheel.id)),
-                    ...availableSizedWheels]}
-                  onChange={(style) => update({ wheelId: availableSizedWheels.some((wheel) => wheel.id === style) ? `${style}-${config.wheelId.endsWith('-20') ? '20' : '18'}` : style })}
+                    ...availableSizedWheels,
+                    ...staggeredWheelStyles.filter((style) => availableSets.some((set) => set.style.id === style.id))]}
+                  onChange={(style) => {
+                    const sets = availableSets.filter((set) => set.style.id === style);
+                    if (sets.length) {
+                      const diameter = selectedSet?.diameter ?? 20;
+                      const next = sets.find((set) => set.diameter === diameter) ?? sets[0];
+                      update({ wheelId: next.id });
+                    } else if (availableSizedWheels.some((wheel) => wheel.id === style)) {
+                      update({ wheelId: `${style}-${config.wheelId.endsWith('-20') || selectedSet ? '20' : '18'}` });
+                    } else {
+                      update({ wheelId: style });
+                    }
+                  }}
                 />
+              )}
+              {selectedSet && (
+                <Choice label="Wheel size" value={selectedSet.id}
+                  options={availableSets.filter((set) => set.style.id === selectedSet.style.id)}
+                  onChange={(wheelId) => update({ wheelId })} />
               )}
               {vehicle.views.side.studio?.wheelScenes && sizedWheel && (
                 <Choice label="Wheel size" value={config.wheelId}
@@ -842,12 +863,30 @@ export function Designer({ children }: { children?: ReactNode }) {
                   onChange={(wheelId) => update({ wheelId })} />
               )}
               <p className="design-note">
-                {titan7Package
+                {selectedSet ? (
+                  <>
+                    {selectedSet.style.brand} {selectedSet.style.label} · 5×5 shown. {selectedSet.style.id === 'uc143' && 'Also offered in 6×5.5. '}
+                    {squarebodyC10
+                      ? 'Confirm tire size and clearance with Nick for your ride height.'
+                      : <>Pro Performance lists this set for 1988–1998 OBS pickups. {selectedSet.diameter === 22
+                        ? 'The 22″ set requires extensive fender trimming. Check wheel tub clearance with Nick.'
+                        : 'The vendor calls for rolled or trimmed fenders. Confirm fitment with Nick.'}</>}
+                    <br />
+                    <a href={squarebodyC10 && 'c10Url' in selectedSet.style ? selectedSet.style.c10Url : selectedSet.style.url}
+                      target="_blank" rel="noopener noreferrer" className="underline">
+                      See reference photos at Pro Performance <ArrowUpRight size={14} className="inline" aria-hidden="true" />
+                    </a>
+                  </>
+                ) : vehicle.model === 'OBS'
+                  ? 'Try American Racing or US Mag wheels with wider rears. Switch to a side or three-quarter view to compare wheel faces.'
+                  : titan7Package
                   ? `17″ Titan7 T-AK1 wheels in Satin Titanium with ${titan7Package.tire} tires. This package changes both wheels and tires in all four views.`
                   : titan7Packages.some((wheelPackage) => availableWheels.includes(wheelPackage.id))
                   ? 'Compare Stock, American Racing Baja, KMC Impact, or Titan7 T-AK1 with 37″ BFG Project or KR EVO 2.0 tires.'
                   : availableWheels.includes('baja-polished')
                   ? 'Compare Stock, American Racing Baja, and KMC Impact wheels. Tire size and ride height stay as pictured.'
+                  : squarebodyC10
+                  ? 'Compare stock wheels, 18″ or 20″ Torq Thrust II and Rocket Racing Attack wheels, or the silver UC143 Scottsdale in 20″ or 22″.'
                   : availableWheels.includes('rocket-attack-18')
                   ? `Compare ${loweredK5 ? 'Street' : 'Stock'}, Torq Thrust II, and Rocket Racing Attack. Choose 18″ or 20″ wheels; the 20″ option has a shorter tire sidewall. Nick will confirm final sizes and fitment.`
                   : vehicle.views.side.studio?.wheelScenes

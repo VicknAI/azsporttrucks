@@ -39,6 +39,7 @@ const {
   allowedStances,
   availableWheelIds,
   wheelCatalog,
+  staggeredWheelSets,
   summary,
 } = await import(pathToFileURL(join(temporary, 'manifest.mjs')).href);
 const { renderSvg } = await import(
@@ -1671,7 +1672,8 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
     const c = normalize({ ...initial, stance: 'frame', roof: 'Top off', wheelId: 'rocket-attack-18' });
     assert.equal(c.roof, hardtop ? 'White top' : 'Not applicable');
     assert.equal(c.stance, vehicle.model === 'OBS' ? 'frame' : 'stock');
-    assert.deepEqual(availableWheelIds(vehicle, c), ['street-temp']);
+    assert.deepEqual(availableWheelIds(vehicle, c), vehicle.model === 'OBS'
+      ? ['street-temp', ...staggeredWheelSets.map((set) => set.id)] : ['street-temp']);
     assert.equal(c.wheelId, 'street-temp');
     assert.equal(summary(c).Vehicle, vehicle.label.replace(' ', ' Chevrolet '));
     for (const view of views) {
@@ -1698,6 +1700,61 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
     }
   }
   assert.equal(roots.size, 20);
+});
+
+test('staggered wheels stay with the correct OBS and square-body C10 builds', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const expected = {
+    'vn215-20': '20×8 front / 20×10 rear', 'vn215-22': '22×9 front / 22×11 rear',
+    'u111-18': '18×8 front / 18×9.5 rear', 'u111-20': '20×8 front / 20×9.5 rear',
+    'u111-22': '22×9 front / 22×11 rear', 'u121-20': '20×8 front / 20×9.5 rear',
+    'u121-22': '22×9 front / 22×11 rear', 'uc144-20': '20×8 front / 20×10 rear',
+    'uc144-22': '22×9 front / 22×10.5 rear', 'uc143-20': '20×8.5 front / 20×10 rear',
+    'uc143-22': '22×9 front / 22×10.5 rear',
+  };
+  assert.deepEqual(Object.fromEntries(staggeredWheelSets.map((set) => [set.id, set.label])), expected);
+  for (const v of vehicles) {
+    const obs = v.model === 'OBS';
+    const squarebody = v.model === 'C10' && v.year >= 1973;
+    const base = defaultConfiguration(v);
+    assert.equal(base.wheelId, 'street-temp');
+    for (const wheelId of ['vn215-18', 'u121-18', 'uc143-18', 'uc144-18', 'uc143-24'])
+      assert.equal(normalize({ ...base, wheelId }).wheelId, 'street-temp');
+    for (const { id: wheelId, style } of staggeredWheelSets) {
+      const supported = obs || (squarebody && style.id === 'uc143');
+      assert.equal(availableWheelIds(v, base).includes(wheelId), supported);
+      if (!supported) {
+        assert.equal(normalize({ ...base, wheelId }).wheelId, 'street-temp');
+        continue;
+      }
+      const url = new URL(obs ? style.url : style.c10Url);
+      assert.equal(url.origin, 'https://azproperformance.com');
+      assert.ok(url.pathname.includes(style.id) && url.pathname.includes(obs ? '88-98-obs' : '63-87-c10'));
+      for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+        const c = normalize({ ...base, wheelId, stance, contrastRoof: true, paintMode: 'Two-tone' });
+        assert.equal(c.wheelId, wheelId);
+        assert.equal(c.stance, stance);
+        assert.equal(summary(c).Wheels, `${style.brand} ${style.label} · ${expected[wheelId]}`);
+        assert.deepEqual(readShare(shareHash(c)), c);
+        for (const view of views) {
+          const svg = renderSvg(c, view);
+          const stock = renderSvg({ ...c, wheelId: 'street-temp' }, view);
+          assert.equal(svg === stock, view === 'front');
+          if (view !== 'front') {
+            assert.ok(svg.includes(`data-wheel="${wheelId}"`));
+            if (squarebody) assert.ok(svg.includes('-stock-rally-v1/') && svg.includes('-arches'));
+            if (obs && stance !== 'stock') assert.ok(svg.indexOf('data-wheel=') < svg.indexOf('data-drop='));
+          }
+          assert.ok(!svg.includes('https://azproperformance.com'));
+          const offline = await embedArtwork(svg, async (path) => {
+            const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+            return `data:image/png;base64,${bytes.toString('base64')}`;
+          });
+          assert.ok(!offline.includes('/designer/'));
+        }
+      }
+    }
+  }
 });
 
 test('OBS shares C10 ride heights and uses rocker-only two-tone at every angle', async () => {
