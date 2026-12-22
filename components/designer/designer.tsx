@@ -41,6 +41,7 @@ import {
 } from '@/lib/designer/manifest';
 import { escapeHtml, renderSvg } from '@/lib/designer/render';
 import { embedArtwork } from '@/lib/designer/export';
+import { packageGroups, recommendedParts, type PackageGroup } from '@/lib/designer/parts';
 import { QuoteRequest } from './quote-request';
 import {
   prepareQuoteEmail,
@@ -130,6 +131,59 @@ function ColorField({
     </div>
   );
 }
+function RecommendedParts({ config }: { config: Configuration }) {
+  const [group, setGroup] = useState<PackageGroup>('All packages');
+  const vehicle = vehicles.find((v) => v.id === config.vehicleId)!;
+  const matches = recommendedParts(vehicle, group);
+  if (!matches.length) return null;
+  const details = summary(config);
+  const subject = `Connect & Cruise for my ${details.Vehicle}`;
+  const body = [
+    `Hi Nick, could you help me choose a Connect & Cruise package for my ${details.Vehicle}?`,
+    `Packages — ${group}`,
+    '',
+    `Ride height — ${details['Ride height']}`,
+    `Wheels — ${details.Wheels}`,
+    `Tires — ${details.Tires}`,
+  ].join('\n');
+  return (
+    <section className="build-parts" aria-labelledby="build-parts-title">
+      <div className="build-parts-heading">
+        <div>
+          <span className="eyebrow">Chevrolet Performance · Connect &amp; Cruise</span>
+          <h2 id="build-parts-title">Recommended Parts for This Build</h2>
+          <p>Compare engine and transmission packages for your {details.Vehicle}. Confirm drivetrain and fitment with Nick before ordering.</p>
+        </div>
+        <a className="design-button" href={`mailto:${quoteRecipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
+          Ask Nick about parts <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+      </div>
+      <div className="parts-filters" role="group" aria-label="Filter Connect and Cruise packages">
+        {packageGroups.map((name) => (
+          <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <p className="parts-count" aria-live="polite">
+        {matches.length} packages · Current prices at GM Performance Motor
+      </p>
+      <ul className="build-parts-list">
+        {matches.map((part) => (
+          <li key={part.sku}>
+            <a href={part.url} target="_blank" rel="noopener noreferrer">
+              <span className="parts-spec">{part.gearbox} <b>{part.drive}</b></span>
+              <h3>{part.engine} + {part.transmission}</h3>
+              <p>{part.details}</p>
+              <span className="part-action">View package &amp; price <ArrowUpRight size={16} aria-hidden="true" /></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function BuildSummary({ config }: { config: Configuration }) {
   return (
     <dl className="design-summary">
@@ -826,6 +880,7 @@ export function Designer({ children }: { children?: ReactNode }) {
           Download prepared build sheet <Download size={17} />
         </a>
       )}
+      <RecommendedParts key={vehicle.id} config={config} />
       {children}
       <div className="designer-actions">
         <div>

@@ -11,6 +11,7 @@ for (const name of [
   'render',
   'storage',
   'quote',
+  'parts',
   'studio',
   'export',
 ]) {
@@ -1628,6 +1629,32 @@ test('approved pickup scenes preserve editable paints across shares and offline 
     }
 });
 
+
+test('Chevrolet Connect & Cruise recommendations use only the selected vendor packages', async () => {
+  const { packageGroups, recommendedParts } = await import(pathToFileURL(join(temporary, 'parts.mjs')).href);
+  const groups = {
+    'LS automatic': ['LS362L2WDw6L80-E', 'LS362L4WDw6L80-E', 'LS37648062L2WDw6L80-E', 'LS37652562L2WDw6L80-E'],
+    'LT automatic': ['L8T66L2WDw6L80-E', 'L8P66L2WDw6L80-E', 'LT162LWetSump2WDw6L80-E', 'LT162LWetSumpw10L90-E', 'LT462LSCWetSump2WDw6L80-E', 'LT462LSCWetSumpw10L90-E'],
+    'LS manual': ['LS376480w6-Speed', 'LS376515w6-Speed', 'LS376525w6-Speed'],
+    'LT manual': ['LT162LWetSumpw6-Speed', 'LT462LSCWetSumpw6-Speed'],
+  };
+  assert.deepEqual(packageGroups, ['All packages', ...Object.keys(groups)]);
+  for (const vehicle of vehicles) {
+    for (const group of packageGroups) {
+      const results = recommendedParts(vehicle, group);
+      const expected = vehicle.manufacturer !== 'Chevrolet' ? []
+        : group === 'All packages' ? Object.values(groups).flat() : [...groups[group]];
+      assert.deepEqual(results.map((r) => r.sku).sort(), expected.sort());
+      for (const part of results) {
+        assert.equal(part.url, 'https://www.gmperformancemotor.com/parts/' + part.sku + '.html');
+        assert.equal(part.drive === '4WD', part.sku === 'LS362L4WDw6L80-E');
+        assert.equal(part.transmission === 'T56 Super Magnum', part.sku.endsWith('w6-Speed'));
+      }
+      if (results.length && group === 'All packages')
+        assert.equal(results[0].drive, ['K10', 'K5'].includes(vehicle.model) ? '4WD' : '2WD');
+    }
+  }
+});
 
 test('OBS and later Blazers keep supported paint and roof options in shares and four offline views', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
