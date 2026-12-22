@@ -11,7 +11,15 @@ export type StudioPack = {
   /** Single two-tone layout clipped to painted metal in this view. */
   rockerOnly?: 'mask' | { path: string; offsets: Record<string, number> };
   solidOnly?: boolean;
-  bodyDrop?: { edge: string; drop2: number; drop4: number; frame: number };
+  bodyDrop?: {
+    edge: string; drop2: number; drop4: number; frame: number;
+    /** Empty rows above the roof available to extend the studio backdrop. */
+    sky?: number;
+    /** Optional start of the body outline with the air dam extended or tucked. */
+    airDam?: readonly [extended: string, tucked: string];
+    /** Contact shadow in fixed floor coordinates at full drop. */
+    frameShadow?: string;
+  };
   upperCab?: string;
   /** Precisely traced missing body paint, in this pack's source coordinates. */
   paintMaskExtension?: string;
@@ -169,9 +177,23 @@ export function renderStudio(
     // painted body and its trim together, clipped at the wheel openings.
     const drop = pack.bodyDrop;
     const shift = drop && (c.stance === 'drop2' || c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
-    const ground = shift && drop
-      ? `<defs><clipPath id="${prefix}-body"><path d="${drop.edge} V0 H0 Z"/></clipPath></defs><image href="${scene}" width="${width}" height="${height}"/><g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`
-      : '';
+    let ground = '';
+    if (drop && shift) {
+      const framed = c.stance === 'frame';
+      const lip = drop.airDam?.[framed ? 1 : 0] ?? '';
+      const seam = drop.sky ? 5 : 0;
+      const edge = `${lip}${drop.edge} V${seam} H0 Z`;
+      // Extend only the empty studio backdrop into the strip vacated above
+      // the cab. The unshifted roof would otherwise show through at full drop.
+      const scale = drop.sky ? Math.max(1, (shift + seam) / (drop.sky - seam)) : 1;
+      const sky = drop.sky
+        ? `<use href="#${prefix}-ground" transform="translate(0 ${shift + seam}) scale(1 -${scale}) translate(0 -${seam})"/>`
+        : '';
+      const contact = framed && drop.frameShadow
+        ? `<filter id="${prefix}-contact" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="4"/></filter><path d="${drop.frameShadow}" fill="#0c0c0e" filter="url(#${prefix}-contact)"/>`
+        : '';
+      ground = `<defs><clipPath id="${prefix}-body"><path d="${edge}"/></clipPath></defs><image${sky ? ` id="${prefix}-ground"` : ''} href="${scene}" width="${width}" height="${height}"/>${sky}${contact}<g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`;
+    }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/>${wells}<g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!hardtop && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : ''}</svg>`;
   }
   if (pack.fixedAppearance) {

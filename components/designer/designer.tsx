@@ -499,7 +499,7 @@ export function Designer({ children }: { children?: ReactNode }) {
             {vehicle.model === '3100'
               ? 'Advance Design through 1955 First Series. Choose solid paint or a contrasting upper cab and compare four ride heights.'
               : vehicle.model === 'OBS'
-              ? 'Regular cab, short box. This GMT400 preview uses a Fleetside bed and the pictured wheels and ride height.'
+              ? 'Regular cab, short box, Fleetside bed. Compare four ride heights, try contrasting rockers, or change the cab roof color.'
               : vehicle.model === 'K5' && vehicle.year >= 1976
               ? vehicle.roofOptions.length
                 ? 'Try solid paint, a center band, or contrasting rockers. The rear hardtop has its own color. Wheels and ride height stay as pictured.'
@@ -645,7 +645,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                           secondaryColor: vehicle.referencePaint.secondaryColor,
                           roofColor: vehicle.referencePaint.secondaryColor,
                           paintMode: vehicle.referencePaint.paintMode ?? 'Two-tone',
-                          twoToneStyle: 'Center band',
+                          twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : 'Center band',
                           contrastRoof: vehicle.referencePaint.contrastRoof,
                           cabPaint: vehicle.roofOptions.length ? 'Roof only' : 'Roof and pillars',
                           ...(vehicle.roofOptions.length ? { roof: 'White top' } : {}),
@@ -718,7 +718,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                   />
                   {config.paintMode === 'Two-tone' && (
                     <>
-                      {(vehicle.views.side.studio?.rockerPaint || ['C10', 'K10'].includes(vehicle.model)) && (
+                      {vehicle.model !== 'OBS' && (vehicle.views.side.studio?.rockerPaint || ['C10', 'K10'].includes(vehicle.model)) && (
                         <Choice
                           label="Two-tone pattern"
                           value={config.twoToneStyle}
@@ -738,7 +738,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                         />
                       )}
                       <ColorField
-                        label={vehicle.model === '3100' ? 'Upper cab color' : 'Secondary color'}
+                        label={vehicle.model === '3100' ? 'Upper cab color' : vehicle.model === 'OBS' ? 'Rocker color' : 'Secondary color'}
                         value={config.secondaryColor}
                         onChange={(value) => update({ secondaryColor: value })}
                       />
@@ -804,7 +804,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                     onChange={(stance) => update({ stance })}
                   />
                   <p className="design-note">
-                    {vehicle.model === '3100'
+                    {vehicle.model === '3100' || vehicle.model === 'OBS'
                       ? 'All four ride heights keep the stock cab, wheels, and tires. Laying frame shows the truck parked with the suspension fully lowered. Heights are illustrative.'
                       : vehicle.model === 'K5'
                        ? loweredK5

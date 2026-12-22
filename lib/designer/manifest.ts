@@ -1301,6 +1301,38 @@ vehicles.push({
   }])) as Record<View, ViewManifest>,
 });
 
+// Follow the OBS fender lips and lower trim in the 768 × 512 stock artwork.
+// The tires stay on the studio floor as the body moves over them.
+const obsDrop = {
+  side: {
+    sky: 96,
+    airDam: ['M0 344 H77', 'M0 328 H46 L50 330 H78'],
+    frameShadow: 'M49 314 H94 Q93 361 121 383 H53 Z M211 314 H541 Q537 363 562 386 H215 L180 383 Q213 362 211 314 Z M651 312 H715 L705 377 L623 382 Q653 362 651 312 Z',
+    edge: 'L79 323 L82 286 C86 255 97 250 127 250 H168 C201 250 209 256 216 289 L224 327 L247 330 L504 329 L526 325 L536 285 C543 254 555 251 583 251 H617 C646 251 655 256 661 285 L665 320 L713 315 L747 307 H768',
+    drop2: 8, drop4: 16, frame: 57,
+  },
+  'front-quarter': {
+    sky: 66,
+    airDam: ['M0 367 H52 Q190 380 342 382', 'M0 319 H29 L34 338 L47 346 Q180 358 344 360'],
+    frameShadow: 'M51 386 L330 390 Q337 419 361 431 L340 434 Q160 430 56 421 Z M445 347 L600 365 L640 385 L615 395 L445 424 L415 426 Q448 408 445 347 Z M699 303 H725 L714 378 L677 387 Q702 372 699 303 Z',
+    edge: 'L353 299 C359 256 370 251 411 251 C444 250 449 255 455 295 L454 329 L446 347 L549 337 L602 329 L631 319 L644 279 C652 245 656 241 681 241 C700 241 702 244 704 274 L698 308 L740 295 H768',
+    drop2: 10, drop4: 20, frame: 74,
+  },
+  'rear-quarter': {
+    sky: 65,
+    airDam: ['M0 326 H63', 'M0 305 H63'],
+    frameShadow: 'M51 328 H71 L82 377 H54 Z M155 329 H345 Q344 396 370 409 L147 388 L120 377 Q150 371 155 329 Z M449 345 H712 L716 386 L415 407 Q449 389 449 345 Z',
+    edge: 'L62 266 C64 237 69 235 92 235 C116 234 120 235 129 272 L140 310 L155 317 L269 327 L340 329 L331 290 C330 249 343 241 371 241 C412 241 415 244 429 286 L442 324 L508 325 L676 321 L744 312 H768',
+    drop2: 9, drop4: 18, frame: 71,
+  },
+  front: {
+    sky: 28,
+    frameShadow: 'M165 426 H610 V445 Q385 451 165 445 Z',
+    edge: 'M0 338 H154 L164 356 L166 382 Q385 390 610 382 L612 355 L618 342 H768',
+    drop2: 12, drop4: 24, frame: 60,
+  },
+} as const;
+
 // One representative body per year group. Only offer options with artwork in all four views.
 for (const [model, year, yearEnd, color, secondaryColor, label] of [
   ['K5', 1976, 1980, '#286453', '#f5edda', 'Evergreen / ivory'],
@@ -1333,6 +1365,13 @@ for (const [model, year, yearEnd, color, secondaryColor, label] of [
       studio: {
         root: `${root}/${view}`,
         paintScene: true, rockerPaint: true,
+        ...(pickup ? {
+          rockerOnly: 'mask' as const,
+          stanceRoots: Object.fromEntries(pickupStanceOptions
+            .filter(({ id }) => id !== 'stock')
+            .map(({ id }) => [id, `${root}/${view}`])),
+          bodyDrop: obsDrop[view],
+        } : {}),
         roofMask: hardtop ? 'rear-hardtop' : pickup ? 'cab-roof' : 'none',
         width: 768, height: 512, viewport: [0, 0, 768, 512],
         shadow: { cx: 384, cy: 430, rx: 340, ry: 15 },
@@ -1390,7 +1429,7 @@ export function defaultConfiguration(vehicle = vehicles[0]): Configuration {
     roofColor: vehicle.referencePaint?.secondaryColor ?? '#e5e7e7',
     finish: 'Gloss',
     paintMode: vehicle.referencePaint?.paintMode ?? (fordStudio || vehicle.views.side.studio?.solidOnly || blueK10 || greenK10 || seafoam1967 || blue1968 || (vehicle.model === 'K5' && vehicle.year <= 1970) ? 'Solid' : vehicle.views.side.studio?.paintScene ? 'Two-tone' : 'Solid'),
-    twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'OBS' || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
+    twoToneStyle: vehicle.views.side.studio?.rockerOnly ? 'Rocker' : vehicle.model === '3100' ? 'Upper cab' : fordStudio || vehicle.model === 'Bronco' || (vehicle.model === 'K5' && vehicle.year >= 1973) || ['C10', 'K10'].includes(vehicle.model)
       ? 'Center band'
       : 'Lower body',
     cabPaint: fordStudio || ['C10', 'K10'].includes(vehicle.model)

@@ -75,7 +75,7 @@ test('all C10 and F-100 ride heights survive sharing and select matching color l
     }
   }
   assert.equal(normalize({ vehicleId: 'Chevrolet-C10-1971', stance: 'lift6' }).stance, 'stock');
-  for (const vehicle of vehicles.filter((v) => !['C10', 'F-100', 'K5', '3100'].includes(v.model))) {
+  for (const vehicle of vehicles.filter((v) => !['C10', 'F-100', 'K5', '3100', 'OBS'].includes(v.model))) {
     assert.equal(normalize({ vehicleId: vehicle.id, stance: 'frame' }).stance, 'stock');
     assert.ok(views.every((view) => !vehicle.views[view].studio.stanceRoots));
   }
@@ -1670,7 +1670,7 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
     const initial = defaultConfiguration(vehicle);
     const c = normalize({ ...initial, stance: 'frame', roof: 'Top off', wheelId: 'rocket-attack-18' });
     assert.equal(c.roof, hardtop ? 'White top' : 'Not applicable');
-    assert.equal(c.stance, 'stock');
+    assert.equal(c.stance, vehicle.model === 'OBS' ? 'frame' : 'stock');
     assert.deepEqual(availableWheelIds(vehicle, c), ['street-temp']);
     assert.equal(c.wheelId, 'street-temp');
     assert.equal(summary(c).Vehicle, vehicle.label.replace(' ', ' Chevrolet '));
@@ -1680,7 +1680,7 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
       for (const twoToneStyle of ['Rocker', 'Center band']) {
         const build = normalize({ ...c, view, paintMode: 'Two-tone', twoToneStyle, roof: 'Black top', contrastRoof: true });
         assert.equal(build.contrastRoof, vehicle.model === 'OBS');
-        assert.equal(build.twoToneStyle, twoToneStyle);
+        assert.equal(build.twoToneStyle, vehicle.model === 'OBS' ? 'Rocker' : twoToneStyle);
         assert.deepEqual(readShare(shareHash(build)), build);
         const svg = renderSvg(build, view);
         assert.notEqual(svg, renderSvg({ ...build, secondaryColor: '#143550' }, view));
@@ -1698,6 +1698,48 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
     }
   }
   assert.equal(roots.size, 20);
+});
+
+test('OBS shares C10 ride heights and uses rocker-only two-tone at every angle', async () => {
+  const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const obs = vehicles.find((v) => v.model === 'OBS');
+  const base = defaultConfiguration(obs);
+  assert.equal(base.twoToneStyle, 'Rocker');
+  const legacy = { ...normalize(base), paintMode: 'Two-tone', twoToneStyle: 'Center band', secondaryColor: '#efbe37' };
+  assert.deepEqual(readShare(shareHash(legacy)), { ...legacy, twoToneStyle: 'Rocker' });
+  for (const stance of ['drop6', 'lift3', 'lift6'])
+    assert.equal(normalize({ ...base, stance }).stance, 'stock');
+
+  for (const view of views) {
+    const pack = obs.views[view].studio;
+    const drop = pack.bodyDrop;
+    assert.ok(drop.frame > drop.drop4 && drop.drop4 === 2 * drop.drop2 && drop.drop2 > 0);
+    for (const [stance, label] of [['stock', 'Stock'], ['drop2', '2″ lower'], ['drop4', '4″ lower'], ['frame', 'Laying frame']]) {
+      for (const paintMode of ['Solid', 'Two-tone']) {
+        const c = normalize({ ...legacy, view, stance, paintMode, contrastRoof: true });
+        assert.equal(c.stance, stance);
+        assert.equal(summary(c)['Ride height'], label);
+        assert.equal(summary(c)['Two-tone pattern'], paintMode === 'Solid' ? 'Not applicable' : 'Rocker');
+        assert.deepEqual(readShare(shareHash(c)), c);
+        const svg = renderSvg(c, view);
+        assert.ok(!svg.includes('center-band'));
+        assert.equal(svg.includes('/rocker-mask.png'), paintMode === 'Two-tone');
+        assert.ok(svg.includes('/roof-mask.png'));
+        assert.equal(svg.includes('data-drop='), stance !== 'stock');
+        if (stance !== 'stock') {
+          assert.ok(svg.includes(`data-drop="${drop[stance]}" transform="translate(0 ${drop[stance]})"`));
+          assert.ok(svg.indexOf('/studio.png') < svg.indexOf('data-drop='));
+          assert.ok(svg.indexOf('data-drop=') < svg.indexOf('data-layer="paint-mask"'));
+        }
+        const offline = await embedArtwork(svg, async (path) => {
+          assert.ok(path.startsWith(pack.root + '/'));
+          const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+          return `data:image/png;base64,${bytes.toString('base64')}`;
+        });
+        assert.ok(!offline.includes('/designer/'));
+      }
+    }
+  }
 });
 
 test('3100 four ride heights preserve solid and upper cab paint in shares and exports', async () => {
