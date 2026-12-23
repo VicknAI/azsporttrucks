@@ -6,7 +6,7 @@ import {
   type SyntheticEvent,
   type ReactNode,
 } from 'react';
-import { Download, Share2, RotateCcw, Save, ArrowUpRight } from 'lucide-react';
+import { Download, Share2, RotateCcw, Save, ArrowDown, ArrowUpRight } from 'lucide-react';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
   Accordion,
@@ -44,12 +44,15 @@ import {
 } from '@/lib/designer/manifest';
 import { escapeHtml, renderSvg } from '@/lib/designer/render';
 import { embedArtwork } from '@/lib/designer/export';
-import { packageGroups, recommendedParts, type PackageGroup } from '@/lib/designer/parts';
+import { partDetails } from '@/lib/designer/parts';
+import { RecommendedParts } from './recommended-parts';
 import { QuoteRequest } from './quote-request';
 import {
+  preparePartsEmail,
   prepareQuoteEmail,
   quoteRecipient,
   type QuoteEmail,
+  type QuoteIntent,
 } from '@/lib/designer/quote';
 import {
   draftKey,
@@ -134,59 +137,6 @@ function ColorField({
     </div>
   );
 }
-function RecommendedParts({ config }: { config: Configuration }) {
-  const [group, setGroup] = useState<PackageGroup>('All packages');
-  const vehicle = vehicles.find((v) => v.id === config.vehicleId)!;
-  const matches = recommendedParts(vehicle, group);
-  if (!matches.length) return null;
-  const details = summary(config);
-  const subject = `Connect & Cruise for my ${details.Vehicle}`;
-  const body = [
-    `Hi Nick, could you help me choose a Connect & Cruise package for my ${details.Vehicle}?`,
-    `Packages — ${group}`,
-    '',
-    `Ride height — ${details['Ride height']}`,
-    `Wheels — ${details.Wheels}`,
-    `Tires — ${details.Tires}`,
-  ].join('\n');
-  return (
-    <section className="build-parts" aria-labelledby="build-parts-title">
-      <div className="build-parts-heading">
-        <div>
-          <span className="eyebrow">Chevrolet Performance · Connect &amp; Cruise</span>
-          <h2 id="build-parts-title">Recommended Parts for This Build</h2>
-          <p>Compare engine and transmission packages for your {details.Vehicle}. Confirm drivetrain and fitment with Nick before ordering.</p>
-        </div>
-        <a className="design-button" href={`mailto:${quoteRecipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
-          Ask Nick about parts <ArrowUpRight size={17} aria-hidden="true" />
-        </a>
-      </div>
-      <div className="parts-filters" role="group" aria-label="Filter Connect and Cruise packages">
-        {packageGroups.map((name) => (
-          <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      <p className="parts-count" aria-live="polite">
-        {matches.length} packages · Current prices at GM Performance Motor
-      </p>
-      <ul className="build-parts-list">
-        {matches.map((part) => (
-          <li key={part.sku}>
-            <a href={part.url} target="_blank" rel="noopener noreferrer">
-              <span className="parts-spec">{part.gearbox} <b>{part.drive}</b></span>
-              <h3>{part.engine} + {part.transmission}</h3>
-              <p>{part.details}</p>
-              <span className="part-action">View package &amp; price <ArrowUpRight size={16} aria-hidden="true" /></span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function BuildSummary({ config }: { config: Configuration }) {
   return (
     <dl className="design-summary">
@@ -205,6 +155,19 @@ const actions = {
   quote: 'Request a Quote',
 };
 type Action = keyof typeof actions;
+
+// Keep funnel events free of contact info, truck details and request references.
+function trackQuote(
+  event: 'designer_quote_start' | 'designer_quote_received' | 'designer_email_draft',
+  intent: QuoteIntent,
+  { parts }: Configuration,
+) {
+  const layer = (window as Window & { dataLayer?: unknown[] }).dataLayer;
+  if (!Array.isArray(layer)) return;
+  const interest = parts?.engine ? (parts.chassis ? 'both' : 'engine') : parts?.chassis ? 'chassis' : 'none';
+  layer.push({ event, quote_type: intent, part_interest: interest });
+}
+
 export function Designer({ children }: { children?: ReactNode }) {
   const [config, setConfig] = useState<Configuration>(defaultConfiguration());
   const [ready, setReady] = useState(false);
@@ -221,6 +184,7 @@ export function Designer({ children }: { children?: ReactNode }) {
   const [shareUrl, setShareUrl] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [quoteEmail, setQuoteEmail] = useState<QuoteEmail | null>(null);
+  const [quoteIntent, setQuoteIntent] = useState<QuoteIntent>('build');
   const [directQuote, setDirectQuote] = useState(false);
   const [quoteSiteKey, setQuoteSiteKey] = useState('');
   useEffect(() => {
@@ -291,14 +255,18 @@ export function Designer({ children }: { children?: ReactNode }) {
   );
   function update(patch: Partial<Configuration>) {
     setConfig((c) => normalize({ ...c, ...patch }));
+    setShareUrl('');
     setSuccess('');
   }
   function changeVehicle(id: string) {
     const v = vehicles.find((v) => v.id === id)!;
+    setShareUrl('');
+    setSuccess('');
     setConfig((c) =>
       normalize({
         ...c,
         vehicleId: v.id,
+        parts: undefined,
         direction: v.directions.includes(c.direction)
           ? c.direction
           : v.directions[0],
@@ -308,18 +276,27 @@ export function Designer({ children }: { children?: ReactNode }) {
       }),
     );
     setNotice(
-      'Vehicle changed. Ride height and model-specific trim have been reset.',
+      'Vehicle changed. Ride height, trim and parts selections have been reset.',
     );
   }
-  function begin(which: Action) {
+  function begin(which: Action, intent: QuoteIntent = 'build') {
     setReview(false);
     setSuccess('');
     setFormError('');
     setPhotos([]);
     setQuoteEmail(null);
-    if (which === 'quote' && quoteSiteKey) {
-      setDirectQuote(true);
-      return;
+    if (which === 'quote') {
+      setQuoteIntent(intent);
+      trackQuote('designer_quote_start', intent, config);
+      if (quoteSiteKey) {
+        setDirectQuote(true);
+        return;
+      }
+      if (intent === 'parts') {
+        setQuoteEmail(preparePartsEmail(config));
+        trackQuote('designer_email_draft', intent, config);
+        return;
+      }
     }
     setAction(which);
   }
@@ -425,6 +402,7 @@ export function Designer({ children }: { children?: ReactNode }) {
         const email = prepareQuoteEmail({ ...lead, photoCount: photos.length });
         await downloadLead(lead);
         setQuoteEmail(email);
+        trackQuote('designer_email_draft', 'build', config);
         setSuccess(
           'Your quote email is ready. Open your email app, attach the build sheet and any truck photos, then send it to Nick. Nothing has been sent yet.',
         );
@@ -939,28 +917,58 @@ export function Designer({ children }: { children?: ReactNode }) {
           Download prepared build sheet <Download size={17} />
         </a>
       )}
-      <RecommendedParts key={vehicle.id} config={config} />
-      {children}
       <div className="designer-actions">
         <div>
           <strong>{vehicle.label}</strong>
           <span>
-            {summary(config)['Ride height']}
+            {summary(config)['Ride height']}{config.parts && ' · Parts selected'}
           </span>
         </div>
-        <button className="design-button" onClick={() => begin('save')}>
-          <Save size={17} />
-          Save Build
+        <button
+          className="design-button parts-jump"
+          aria-controls="build-parts"
+          aria-label="Parts & pricing"
+          onClick={() => {
+            const section = document.getElementById('build-parts');
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          <ArrowDown size={16} aria-hidden />
+          <span>Parts<span className="action-extra"> &amp; pricing</span></span>
+        </button>
+        <button className="design-button" aria-label="Save Build" onClick={() => begin('save')}>
+          <Save size={17} aria-hidden />
+          <span>Save<span className="action-extra"> Build</span></span>
         </button>
         <button
           className="design-button primary"
           onClick={() => begin('quote')}
         >
-          Request a Quote <ArrowUpRight size={17} />
+          Quote my build <ArrowUpRight size={17} aria-hidden />
         </button>
       </div>
-      {quoteSiteKey && <QuoteRequest open={directQuote} onOpenChange={setDirectQuote} configuration={config} siteKey={quoteSiteKey}
-        onReceived={(reference) => setSuccess(`Request received. Your reference number is ${reference}.`)} />}
+      <RecommendedParts
+        key={vehicle.id}
+        config={config}
+        vehicle={vehicle}
+        onChange={parts => update({ parts })}
+        onQuote={intent => begin('quote', intent)}
+      />
+      {children}
+      {quoteSiteKey && (
+        <QuoteRequest
+          open={directQuote}
+          onOpenChange={setDirectQuote}
+          configuration={config}
+          intent={quoteIntent}
+          siteKey={quoteSiteKey}
+          onReceived={(reference) => {
+            setSuccess(`Request received. Your reference number is ${reference}.`);
+            trackQuote('designer_quote_received', quoteIntent, config);
+          }}
+        />
+      )}
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent className="designer-modal review-modal">
           <DialogTitle>Review your build</DialogTitle>
@@ -993,7 +1001,7 @@ export function Designer({ children }: { children?: ReactNode }) {
               className="design-button primary"
               onClick={() => begin('quote')}
             >
-              Request a Quote
+              Quote my full build
             </button>
           </div>
         </DialogContent>
@@ -1005,7 +1013,7 @@ export function Designer({ children }: { children?: ReactNode }) {
         }}
       >
         <DialogContent className="designer-modal">
-          <DialogTitle>{action ? actions[action] : ''}</DialogTitle>
+          <DialogTitle>{action === 'quote' ? 'Request a full build quote' : action ? actions[action] : ''}</DialogTitle>
           <DialogDescription>
             {action === 'quote'
               ? 'Prepare an email to Nick with your build details. You will send it from your email app and attach your build sheet and photos yourself.'
@@ -1014,6 +1022,9 @@ export function Designer({ children }: { children?: ReactNode }) {
           <div className="lead-build">
             {vehicle.label} ·{' '}
             {summary(config)['Ride height']}
+            {Object.entries(partDetails(config.parts)).map(([label, value]) => (
+              <small key={label}>{label} — {value}</small>
+            ))}
             <small>
               Your build sheet includes the full configuration and all four
               concept views.
@@ -1167,11 +1178,11 @@ export function Designer({ children }: { children?: ReactNode }) {
         }}
       >
         <DialogContent className="designer-modal">
-          <DialogTitle>Send your build to Nick</DialogTitle>
+          <DialogTitle>{quoteIntent === 'parts' ? 'Get parts pricing from Nick' : 'Send your build to Nick'}</DialogTitle>
           <DialogDescription>
-            Your message is ready, but has not been sent. Copy the message
-            below, open your email app, and attach the downloaded build sheet
-            and any truck photos before sending.
+            {quoteIntent === 'parts'
+              ? 'Open your email app to send this request. You can add questions or truck photos before sending. Nothing has been sent yet.'
+              : 'Your message is ready, but has not been sent. Copy the message below, open your email app, and attach the downloaded build sheet and any truck photos before sending.'}
           </DialogDescription>
           {quoteEmail && (
             <>
@@ -1205,7 +1216,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                 <a className="design-button primary" href={quoteEmail.href}>
                   Open email app <ArrowUpRight size={17} />
                 </a>
-                {readyDownload && (
+                {quoteIntent === 'build' && readyDownload && (
                   <a
                     className="design-button"
                     href={readyDownload.url}

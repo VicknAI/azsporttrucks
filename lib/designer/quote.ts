@@ -1,8 +1,70 @@
 import { summary, type Configuration } from './manifest';
+import { partDetails } from './parts';
 
 export const quoteRecipient = 'Aztruckshootout@gmail.com';
 
 export type QuoteEmail = { subject: string; body: string; href: string };
+export type QuoteIntent = 'parts' | 'build';
+
+export function quoteBrief(configuration: Configuration, intent: QuoteIntent) {
+  const chosen = Object.entries(partDetails(configuration.parts));
+  if (intent === 'build' && !chosen.length) return '';
+  return [
+    intent === 'parts'
+      ? 'Parts only — pricing, availability and fitment'
+      : 'Complete build quote',
+    ...chosen.map(([category, name]) => `${category} — ${name}`),
+    ...(!chosen.length
+      ? ['Please help me choose an engine package or chassis.']
+      : []),
+  ].join('\n');
+}
+
+// The live quote service is deployed separately. Keep the choices in the
+// project description so the existing notification and private review show them.
+export function prepareQuoteRequest(
+  form: FormData,
+  configuration: Configuration,
+  intent: QuoteIntent,
+) {
+  const brief = quoteBrief(configuration, intent);
+  const description = form.get('description');
+  const notes =
+    typeof description === 'string'
+      ? description.trim().replace(/\r\n/g, '\n')
+      : '';
+  form.set('description', [brief, notes].filter(Boolean).join('\n\n'));
+  form.set(
+    'configuration',
+    JSON.stringify({ ...configuration, parts: undefined }),
+  );
+  if (intent === 'parts') {
+    form.set('budget', 'Not specified');
+    form.set('timeline', 'Not specified');
+  }
+  return form;
+}
+
+export function preparePartsEmail(configuration: Configuration): QuoteEmail {
+  const details = summary(configuration);
+  const subject = `Parts pricing — ${details.Vehicle}`;
+  const body = [
+    'Hi Nick,',
+    '',
+    `Could you quote the following for my ${details.Vehicle}?`,
+    '',
+    quoteBrief(configuration, 'parts'),
+    '',
+    ...['Ride height', 'Wheels', 'Tires'].map(
+      (key) => `${key} — ${details[key]}`,
+    ),
+  ].join('\n');
+  return {
+    subject,
+    body,
+    href: `mailto:${quoteRecipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+  };
+}
 
 /** Build a draft only. Opening a mail link cannot confirm delivery. */
 export function prepareQuoteEmail(input: {
@@ -12,7 +74,7 @@ export function prepareQuoteEmail(input: {
   photoCount: number;
 }): QuoteEmail {
   const details = summary(input.configuration);
-  const subject = `AZ Sport Trucks quote — ${details.Vehicle} — ${input.buildNumber}`;
+  const subject = `AZ Sport Trucks build quote — ${details.Vehicle} — ${input.buildNumber}`;
   const contactLabels: Record<string, string> = {
     name: 'Name',
     email: 'Email',
@@ -26,7 +88,7 @@ export function prepareQuoteEmail(input: {
   const body = [
     'Hi Nick,',
     '',
-    'I would like to discuss this truck build.',
+    'I would like a quote for the complete truck build.',
     `Build number: ${input.buildNumber}`,
     '',
     ...Object.entries(contactLabels).map(

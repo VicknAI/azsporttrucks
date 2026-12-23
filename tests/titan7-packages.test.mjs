@@ -1,20 +1,11 @@
 import assert from 'node:assert/strict';
-import { test, after } from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { compileDesigner } from './compile-designer.mjs';
 
-const temporary = mkdtempSync(join(tmpdir(), 'azst-titan7-'));
-after(() => rmSync(temporary, { recursive: true, force: true }));
-for (const name of ['manifest', 'render', 'studio', 'storage', 'export']) {
-  const source = readFileSync(new URL(`../lib/designer/${name}.ts`, import.meta.url), 'utf8');
-  const code = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText.replaceAll("'./manifest'", "'./manifest.mjs'").replaceAll("'./studio'", "'./studio.mjs'");
-  writeFileSync(join(temporary, `${name}.mjs`), code);
-}
+const temporary = join(compileDesigner(), 'lib/designer');
 const { vehicles, views, normalize, availableWheelIds, summary, titan7Packages } = await import(pathToFileURL(join(temporary, 'manifest.mjs')));
 const { renderSvg } = await import(pathToFileURL(join(temporary, 'render.mjs')));
 const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')));

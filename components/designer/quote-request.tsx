@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,12 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { type Configuration, summary } from '@/lib/designer/manifest';
+import {
+  prepareQuoteRequest,
+  quoteBrief,
+  type QuoteIntent,
+} from '@/lib/designer/quote';
+import { partDetails } from '@/lib/designer/parts';
 
 type Turnstile = {
   render: (node: HTMLElement, options: Record<string, unknown>) => string;
@@ -48,12 +54,14 @@ export function QuoteRequest({
   open,
   onOpenChange,
   configuration,
+  intent,
   siteKey,
   onReceived,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   configuration: Configuration;
+  intent: QuoteIntent;
   siteKey: string;
   onReceived: (reference: string) => void;
 }) {
@@ -68,6 +76,7 @@ export function QuoteRequest({
       <DialogContent className="designer-modal">
         <QuoteForm
           configuration={configuration}
+          intent={intent}
           siteKey={siteKey}
           onReceived={onReceived}
           onBusy={setBusy}
@@ -78,11 +87,13 @@ export function QuoteRequest({
 }
 function QuoteForm({
   configuration,
+  intent,
   siteKey,
   onReceived,
   onBusy,
 }: {
   configuration: Configuration;
+  intent: QuoteIntent;
   siteKey: string;
   onReceived: (reference: string) => void;
   onBusy: (busy: boolean) => void;
@@ -95,6 +106,9 @@ function QuoteForm({
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [reference, setReference] = useState('');
+  const partsOnly = intent === 'parts';
+  const details = summary(configuration);
+  const brief = quoteBrief(configuration, intent);
   useEffect(() => {
     if (reference) return;
     let cancelled = false;
@@ -129,7 +143,7 @@ function QuoteForm({
       widget.current = null;
     };
   }, [siteKey, reference]);
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || !token) return;
     submitting.current = true;
@@ -138,8 +152,11 @@ function QuoteForm({
     setProgress('Preparing your build…');
     try {
       if (!attempt.current) {
-        const payload = new FormData(event.currentTarget);
-        payload.set('configuration', JSON.stringify(configuration));
+        const payload = prepareQuoteRequest(
+          new FormData(event.currentTarget),
+          configuration,
+          intent,
+        );
         const key = crypto.randomUUID();
         attempt.current = { key, payload };
       }
@@ -211,24 +228,38 @@ function QuoteForm({
           and include this reference number.
         </p>
         <p className="design-note">
-          This is a build inquiry. Pricing, parts, and fitment will be confirmed
-          with you.
+          This is an inquiry. Nick will confirm pricing and fitment with you.
         </p>
       </>
     );
   return (
     <>
-      <DialogTitle>Send your build to Nick</DialogTitle>
+      <DialogTitle>
+        {partsOnly ? 'Get parts pricing' : 'Request a full build quote'}
+      </DialogTitle>
       <DialogDescription>
-        Tell us about your project. Nick will receive your contact details and
-        selected build, with a link to review all four views.
+        {partsOnly
+          ? 'Nick will check fitment, pricing and availability for your truck.'
+          : 'Tell Nick about your project. He’ll receive your selections and all four views of your truck.'}
       </DialogDescription>
       <div className="lead-build">
-        {summary(configuration).Vehicle}
+        {details.Vehicle} ·{' '}
+        {details['Ride height'] === 'Stock'
+          ? 'Stock height'
+          : details['Ride height']}
         <small>
-          {summary(configuration)['Ride height']} ·{' '}
-          {summary(configuration).Paint}
+          {partsOnly ? `Wheels — ${details.Wheels}` : details.Paint}
         </small>
+        {Object.entries(partDetails(configuration.parts)).map(
+          ([label, value]) => (
+            <small key={label}>
+              {label} — {value}
+            </small>
+          ),
+        )}
+        {partsOnly && !configuration.parts && (
+          <small>Help me choose an engine package or chassis</small>
+        )}
       </div>
       <form
         onSubmit={submit}
@@ -283,41 +314,53 @@ function QuoteForm({
                 <option>Currently shopping</option>
               </NativeSelect>
             </label>
-            <label htmlFor="quote-budget">
-              Target budget
-              <Input
-                id="quote-budget"
-                name="budget"
-                required
-                maxLength={120}
-                placeholder="Amount or range, or undecided"
-              />
-            </label>
-            <label htmlFor="quote-timeline">
-              Desired timeline
-              <Input
-                id="quote-timeline"
-                name="timeline"
-                required
-                maxLength={120}
-                placeholder="For example: 6–12 months or flexible"
-              />
-            </label>
+            {!partsOnly && (
+              <label htmlFor="quote-budget">
+                Target budget
+                <Input
+                  id="quote-budget"
+                  name="budget"
+                  required
+                  maxLength={120}
+                  placeholder="Amount or range, or undecided"
+                />
+              </label>
+            )}
+            {!partsOnly && (
+              <label htmlFor="quote-timeline">
+                Desired timeline
+                <Input
+                  id="quote-timeline"
+                  name="timeline"
+                  required
+                  maxLength={120}
+                  placeholder="For example: 6–12 months or flexible"
+                />
+              </label>
+            )}
           </div>
           <label htmlFor="quote-description">
-            Project description
+            {partsOnly
+              ? 'Parts or fitment questions (optional)'
+              : 'Project description'}
             <Textarea
               id="quote-description"
               name="description"
-              required
-              maxLength={3000}
-              placeholder="How will you use the truck, and what matters most?"
+              required={!partsOnly}
+              maxLength={brief ? 3000 - brief.length - 2 : 3000}
+              placeholder={
+                partsOnly
+                  ? 'Exact year, bed length, drivetrain or anything else Nick should know'
+                  : 'How will you use the truck, and what matters most?'
+              }
             />
           </label>
-          <p className="design-note">
-            You can email truck photos after submitting. We’ll give you a
-            reference number to include with them.
-          </p>
+          {!partsOnly && (
+            <p className="design-note">
+              You can email truck photos after submitting. We’ll give you a
+              reference number to include with them.
+            </p>
+          )}
           <div className="quote-honeypot" aria-hidden="true">
             <label>
               Company website
@@ -346,7 +389,8 @@ function QuoteForm({
           className="design-button primary"
           disabled={!!progress || !token}
         >
-          {progress || 'Send Request'}
+          {progress ||
+            (partsOnly ? 'Send parts request' : 'Send build request')}
         </button>
         <p aria-live="polite" className="design-note">
           {progress

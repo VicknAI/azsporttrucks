@@ -1,4 +1,5 @@
 import type { StudioPack, WheelPhotoMount } from './studio';
+import { normalizeParts, partDetails, type PartsSelection } from './parts';
 export const views = [
   'side',
   'front-quarter',
@@ -1868,6 +1869,7 @@ export function resolveVehicleId(value: unknown): string | undefined {
 export type Configuration = {
   version: 1;
   vehicleId: string;
+  parts?: PartsSelection;
   direction: Direction;
   stance: string;
   trimMode: 'Match My Truck' | 'Customize It';
@@ -2014,6 +2016,8 @@ export function normalize(input: unknown): Configuration {
   const stanceRoots = c.roof === 'Top off' && pack?.openTopRoot ? pack.openTopStanceRoots : pack?.stanceRoots;
   c.stance = pick(raw.stance, ['stock', ...Object.keys(stanceRoots ?? {})], 'stock');
   if (v.model === 'K5' && c.stance !== 'stock') c.direction = 'Lowered';
+  const parts = normalizeParts(v, c.stance, raw.parts);
+  if (parts) c.parts = parts;
   c.trimMode = 'Match My Truck';
   c.trimPackage = 'unverified';
   c.trim = { ...baseTrim };
@@ -2038,6 +2042,7 @@ export function summary(c: Configuration): Record<string, string> {
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === c.wheelId);
   return {
     Vehicle: `${v.year}${v.yearEnd ? `–${v.yearEnd}` : ''} ${v.manufacturer} ${v.model}`,
+    ...partDetails(c.parts),
     'Exterior trim': 'As pictured; custom requests to be discussed',
     'Ride height': v.model === 'K5' && c.stance === 'stock' ? 'As pictured' : v.views.side.studio?.stanceRoots
       ? pickupStanceOptions.find((s) => s.id === c.stance)?.label || 'Stock'

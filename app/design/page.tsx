@@ -36,11 +36,12 @@ export default function DesignPage() {
               <li>Choose a manufacturer, model, and year or year group under Vehicle.</li>
               <li>Open Paint &amp; finish to try a body color, gloss or satin finish, and a solid or two-tone layout.</li>
               <li>Compare side, front three-quarter, rear three-quarter, and straight-front views.</li>
-              <li>Share your configuration, save a build on this device, or download a build sheet. Use Request a Quote to start your build inquiry with Nick.</li>
+                <li>Open Parts &amp; pricing to compare engine packages and chassis for your truck. Add your choices to the build or ask Nick for help.</li>
+                <li>Save, share or download your design with your selected parts. Choose Get parts pricing for a parts inquiry or Quote my full build to discuss the entire project.</li>
             </ol>
           </div>
         </div>
-        <p className="designer-guide-note">Use these previews to explore your direction. Screen colors and artwork are illustrative; final paint, details, and fitment need to be confirmed for your truck. Ready to talk power, suspension, and braking? <a href="/#contact">Contact Nick about your build.</a></p>
+        <p className="designer-guide-note">Screen colors and artwork are illustrative. Confirm final paint, parts and fitment for your truck. <a href="#build-parts">Ask Nick about parts pricing or a full build.</a></p>
       </section>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         '@context': 'https://schema.org',

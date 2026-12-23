@@ -1,40 +1,12 @@
 import assert from 'node:assert/strict';
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  rmSync,
-} from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { compileDesigner } from './compile-designer.mjs';
 
-const temp = mkdtempSync(join(tmpdir(), 'azst-quote-tests-'));
-after(() => rmSync(temp, { recursive: true, force: true }));
-for (const path of [
-  'lib/designer/manifest',
-  'lib/designer/render',
-  'lib/designer/studio',
-  'services/quotes/security',
-  'services/quotes/service',
-]) {
-  const src = readFileSync(new URL(`../${path}.ts`, import.meta.url), 'utf8');
-  const output = ts
-    .transpileModule(src, {
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-      },
-    })
-    .outputText.replace(/(from\s+['"])(\.[^'"]+)(['"])/g, '$1$2.mjs$3');
-  const dest = join(temp, path + '.mjs');
-  mkdirSync(join(dest, '..'), { recursive: true });
-  writeFileSync(dest, output);
-}
+const temp = compileDesigner(['services/quotes/security', 'services/quotes/service']);
 const { handleQuoteRequest, privateLink, retryNotifications, verifyTurnstile } =
   await import(pathToFileURL(join(temp, 'services/quotes/service.mjs')));
 const { vehicles, coysC70 } = await import(pathToFileURL(join(temp, 'lib/designer/manifest.mjs')));
@@ -169,6 +141,41 @@ function post(form = payload(), key = crypto.randomUUID(), headers = {}) {
     body: form,
   });
 }
+
+test('parts-only and complete build inquiries reach the existing inbox and private review with selected parts', async () => {
+  const { prepareQuoteRequest } = await import(pathToFileURL(join(temp, 'lib/designer/quote.mjs')));
+  const { normalize } = await import(pathToFileURL(join(temp, 'lib/designer/manifest.mjs')));
+  const configuration = normalize({
+    vehicleId: 'Chevrolet-C10-1967', stance: 'drop2',
+    parts: { engine: 'LS362L2WDw6L80-E', chassis: 'tci-classic' },
+  });
+  for (const intent of ['parts', 'build']) {
+    const h = harness();
+    try {
+      const f = payload({description: intent === 'build' ? 'Keep my paint.' : ''});
+      if (intent === 'parts') {
+        f.delete('budget');
+        f.delete('timeline');
+      }
+      const response = await h.request(post(prepareQuoteRequest(f, configuration, intent)));
+      assert.equal(response.status, 201);
+      await h.settle();
+      const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
+      const saved = JSON.parse(row.contact_json);
+      assert.equal(saved.budget, intent === 'parts' ? 'Not specified' : 'Undecided');
+      assert.equal(saved.timeline, intent === 'parts' ? 'Not specified' : 'Flexible');
+      if (intent === 'build') assert.match(saved.description, /Keep my paint\./);
+      const review = await h.request(new Request(await privateLink(h.env, row.id)));
+      for (const text of [saved.description, h.sent[0].text, await review.text()]) {
+        assert.match(text, intent === 'parts' ? /Parts only/ : /Complete build quote/);
+        assert.match(text, /LS362L2WDw6L80-E/);
+        assert.match(text, /TCI Engineering Classic/);
+      }
+    } finally {
+      await h.close();
+    }
+  }
+});
 
 test('unconfigured quote service stays off without collecting data', async () => {
   const h = harness();

@@ -1,35 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
-const temporary = mkdtempSync(join(tmpdir(), 'azst-designer-tests-'));
-for (const name of [
-  'manifest',
-  'render',
-  'storage',
-  'quote',
-  'parts',
-  'studio',
-  'export',
-]) {
-  const source = readFileSync(
-    new URL(`../lib/designer/${name}.ts`, import.meta.url),
-    'utf8',
-  );
-  const output = ts
-    .transpileModule(source, {
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-      },
-    })
-    .outputText.replaceAll("'./manifest'", "'./manifest.mjs'")
-    .replaceAll("'./studio'", "'./studio.mjs'");
-  writeFileSync(join(temporary, `${name}.mjs`), output);
-}
+import { compileDesigner } from './compile-designer.mjs';
+
+const temporary = join(compileDesigner(), 'lib/designer');
 const {
   vehicles,
   views,
@@ -275,16 +251,6 @@ const { prepareQuoteEmail, quoteRecipient } = await import(
 const { embedArtwork } = await import(
   pathToFileURL(join(temporary, 'export.mjs')).href
 );
-process.on('exit', () => {
-  const resolved = resolve(temporary);
-  const inside = relative(resolve(tmpdir()), resolved);
-  if (
-    inside &&
-    !inside.startsWith('..') &&
-    inside.startsWith('azst-designer-tests-')
-  )
-    rmSync(resolved, { recursive: true, force: true });
-});
 test('exact years and vehicle year groups have distinct manifests and four anchor packs', () => {
   assert.equal(vehicles.length, 38);
   assert.equal(new Set(vehicles.map((v) => v.id)).size, 38);
@@ -1800,7 +1766,8 @@ test('Chevrolet Connect & Cruise recommendations use only the selected vendor pa
       const results = recommendedParts(vehicle, group);
       const expected = vehicle.manufacturer !== 'Chevrolet' ? []
         : group === 'All packages' ? Object.values(groups).flat() : [...groups[group]];
-      assert.deepEqual(results.map((r) => r.sku).sort(), expected.sort());
+      assert.equal(results.length, expected.length);
+      assert.deepEqual(new Set(results.map(r => r.sku)), new Set(expected));
       for (const part of results) {
         assert.equal(part.url, 'https://www.gmperformancemotor.com/parts/' + part.sku + '.html');
         assert.equal(part.drive === '4WD', part.sku === 'LS362L4WDw6L80-E');
@@ -1810,6 +1777,57 @@ test('Chevrolet Connect & Cruise recommendations use only the selected vendor pa
         assert.equal(results[0].drive, ['K10', 'K5'].includes(vehicle.model) ? '4WD' : '2WD');
     }
   }
+});
+
+test('chassis suggestions stay within the guide application and respond to ride height', async () => {
+  const { recommendedChassis } = await import(pathToFileURL(join(temporary, 'parts.mjs')));
+  for (const vehicle of vehicles) {
+    const { model, year } = vehicle;
+    const app = model === 'C10' ? year < 1973 ? 'c67' : 'c73'
+      : model === 'K10' ? year < 1973 ? 'k67' : year < 1981 ? 'k73' : 'k81'
+      : model === 'K5' && year <= 1972 ? 'b69' : null;
+    const items = recommendedChassis(vehicle, 'stock');
+    assert.equal(items.length > 0, Boolean(app), vehicle.id);
+    assert.ok(items.every(item => item.apps.includes(app)), vehicle.id);
+    if (model === 'C10') {
+      assert.equal(items[0].id, 'rs-spec-' + app);
+      assert.match(recommendedChassis(vehicle, 'frame')[0].id, /^(tci-grounded|revb)$/);
+    }
+    if (model === 'K5') assert.deepEqual(recommendedChassis(vehicle, 'drop2'), []);
+  }
+  for (const vehicle of [
+    { manufacturer: 'Chevrolet', model: 'C10', year: 1972, yearEnd: 1973 },
+    { manufacturer: 'Ford', model: 'K10', year: 1979 },
+    { manufacturer: 'Chevrolet', model: 'K5', year: 1972, yearEnd: 1975 },
+  ]) assert.deepEqual(recommendedChassis(vehicle, 'stock'), []);
+});
+
+test('a quote carries the exact package and chassis through sharing, summaries and email', async () => {
+  const { preparePartsEmail } = await import(pathToFileURL(join(temporary, 'quote.mjs')));
+  const parts = { engine: 'LS362L4WDw6L80-E', chassis: 'tci-pro-blazer' };
+  const config = normalize({ vehicleId: 'Chevrolet-K5-1969', parts });
+  assert.deepEqual(readShare(shareHash(config)).parts, parts);
+  const details = summary(config);
+  assert.match(details['Engine package'], /LS3 \+ 6L80-E · 4WD · LS362L4WDw6L80-E/);
+  assert.equal(details.Chassis, 'TCI Engineering Pro 4×4');
+  const email = preparePartsEmail(config);
+  const link = new URL(email.href);
+  assert.equal(link.pathname, quoteRecipient);
+  assert.equal(link.searchParams.get('body'), email.body);
+  assert.match(email.subject, /Parts pricing.*1969 Chevrolet K5/);
+  const build = prepareQuoteEmail({ configuration: config, buildNumber: 'AZST-test', contact: {}, photoCount: 0 });
+  for (const message of [email.body, build.body]) {
+    assert.ok(message.includes(details['Engine package']));
+    assert.ok(message.includes(details.Chassis));
+    assert.ok(message.includes(details.Wheels));
+  }
+  assert.deepEqual(normalize({ ...config, stance: 'drop4' }).parts, { engine: parts.engine });
+  assert.equal(normalize({ vehicleId: 'Ford-F-150-1979', parts }).parts, undefined);
+  assert.equal(normalize({ ...config, parts: { chassis: 'tci-classic', engine: 'unknown' } }).parts, undefined);
+  assert.deepEqual(normalize({ vehicleId: 'Ford-F-150-1979', parts: {
+    chassis: 'ask', engine: 'ask', email: 'untrusted@example.com',
+  } }).parts, { chassis: 'ask', engine: 'ask' });
+  assert.match(preparePartsEmail(defaultConfiguration()).body, /help me choose/);
 });
 
 function wheelWebp(path) {
