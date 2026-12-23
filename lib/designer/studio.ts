@@ -336,16 +336,18 @@ export function renderStudio(
     const roofTint = hardtop ? c.roof !== 'Top off' : c.contrastRoof;
     const maskDefinitions = masks.map((name) => {
       if (cab && (name === 'paint' || (name === 'cab' && roofTint))) {
-        // Exclude reflections on the glass from both colors. Use the full
-        // paint silhouette to fill the original cab mask's missing crown.
+        // Reference the paint silhouette directly inside the cab mask. A
+        // nested mask can stay blank when its image finishes loading last,
+        // leaving a body-colored line along the crown until the view changes.
         const outline = name === 'cab' ? cab.path : `M0 -${cabOffset}H${width}V${height}H0Z ${cab.glass}`;
-        const crown = name === 'cab' ? `<rect width="${width}" height="${height}" fill="white" mask="url(#${prefix}-paint-mask)"/>` : '';
-        const protectGlass = name === 'cab' ? ` clip-path="url(#${prefix}-paint-edge)"` : '';
+        const silhouette = (part: 'paint' | 'cab') =>
+          `<image href="${root}/${part}-mask.png" width="${width}" height="${height}"/>`;
+        const coverage = name === 'cab'
+          ? `<g clip-path="url(#${prefix}-paint-edge)">${silhouette('cab')}${silhouette('paint')}</g>`
+          : silhouette('paint');
         return `<clipPath id="${prefix}-${name}-edge"><path d="${outline}" clip-rule="evenodd" transform="translate(0 ${cabOffset})"/></clipPath>
           <mask id="${prefix}-${name}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}" style="mask-type:alpha">
-            <g clip-path="url(#${prefix}-${name}-edge)">
-              <image href="${root}/${name}-mask.png" width="${width}" height="${height}"${protectGlass}/>${crown}
-            </g>
+            <g clip-path="url(#${prefix}-${name}-edge)">${coverage}</g>
           </mask>`;
       }
       const extension = roofTint && pack.cabMaskExtension && (name === 'cab' || name === 'roof')

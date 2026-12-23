@@ -1362,6 +1362,9 @@ test('early C10 cab paint follows the body without covering the glass', () => {
         assert.ok(svg.includes(`d="${edge}" clip-rule="evenodd" transform="translate(0 ${offsets[view][i]})"`));
         assert.ok(svg.includes('clip-path="url(#truck-paint-edge)"'));
         assert.ok(svg.includes('clip-path="url(#truck-cab-edge)"'));
+        const cabMask = svg.match(/<mask id="truck-cab-mask"[\s\S]*?<\/mask>/)?.[0];
+        assert.match(cabMask, /cab-mask\.png[\s\S]*?paint-mask\.png/);
+        assert.ok(!cabMask.includes('mask="url(#truck-paint-mask)"'));
         assert.ok(!renderSvg({ ...base, contrastRoof: false }, view).includes('truck-cab-edge'));
       }
     }
