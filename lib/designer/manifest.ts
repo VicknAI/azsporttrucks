@@ -38,6 +38,11 @@ export const sizedWheelOptions = [
   { id: 'torq-thrust', label: 'Torq Thrust II', summary: 'American Racing Torq Thrust II' },
   { id: 'rocket-attack', label: 'Rocket Racing Attack — Titanium/Machined', summary: 'Rocket Racing Attack · Titanium/Machined' },
 ];
+export const coysC70 = {
+  id: 'coys-c70-xl-20',
+  label: 'COYS C-70 XL Forged · 20″ Chrome',
+  url: 'https://www.coyswheel.com/c-70-forged',
+};
 // Staggered sets for OBS and square-body C10 pickups. Each tuple is the common
 // diameter, front width and rear width in inches, as listed by the vendor.
 export const staggeredWheelStyles = [
@@ -1028,10 +1033,152 @@ const earlyC10Rocker = {
   'front-quarter': { path: 'M322 313 L347 310 L453 293 L581 278 L634 272 L700 261 L745 256 V512 H322Z', offsets: { drop2: 10, drop4: 20, frame: 41 } },
   'rear-quarter': { path: 'M55 272 L428 281 L453 277 L501 270 L564 265 L665 250 L715 246 V512 H55Z', offsets: { drop2: 10, drop4: 20, frame: 41 } },
   // The front bumper hides the rockers head-on.
-  front: { path: 'M0 0Z', offsets: {} },
+  front: { path: 'M0 0Z', offsets: { drop2: 9, drop4: 18, frame: 30 } },
 };
-for (const vehicle of [c10Studio, c10Studio1968])
-  for (const view of views) vehicle.views[view].studio!.rockerOnly = earlyC10Rocker[view];
+// Stop the contrasting paint at the window sills and A-pillars. Keep
+// the 1967 small back window and the 1968 panoramic glass independent.
+const earlyCabEdges = {
+  side: 'M246 186 L300 99 H438 V190 L401 190 Q407 186 406 177 L403 141 Q402 125 392 125 H326 L275 190 H265Z',
+  'front-quarter': 'M232 174 L281 80 H555 L568 181 L549 181 L538 120 Q535 108 530 108 H489 L470 182 L450 178 Q456 174 459 164 L476 104 L284 105 L240 174Z',
+  'rear-quarter': 'M270 146 L292 38 H610 L635 150 L627 150 L598 71 L574 69 L587 149.5 L557 149Z',
+  front: 'M193 146.5 L220 25 H545 L572 146.5 H552 Q560 142 555 126 L535 55 Q382 49 230 55 L209 132 Q206 142 214 146.5Z',
+};
+const earlyCabGlass = {
+  side: 'M278 187 L324 128 L318 183Z',
+  'front-quarter': 'M243 171 L286 106 H476 L459 164 Q456 175 450 176Z M472 179 L485 130 L486 177Z',
+  'rear-quarter': 'M576 71 L597 74 L625 148 L587 148Z',
+  front: 'M230 57 Q385 50 536 57 L557 137 Q558 142 551 143 H214 Q208 141 210 134Z',
+};
+
+// Follow the lower sill, bumper and tire contact points in the fully dropped
+// scenes. The shadow recedes under the bumpers and meets the floor at the tires.
+const earlyC10Floor = {
+  side: {
+    edge: 'M8 336 Q29 334 32 351 Q35 357 41 357 L58 356 Q105 358 130 364 L159 364 Q180 362 217 361 L231 361 L412 358 L435 356 L522 353 Q554 355 572 363 L603 363 Q620 360 634 355 L658 346 L727 336 L738 335 L752 307',
+    shadow: 'M45 347 Q82 357 134 363 H159 L234 362 L428 358 L522 354 L570 362 H605 Q655 350 731 328',
+  },
+  'front-quarter': {
+    edge: 'M8 334 Q31 340 31 363 Q36 373 43 373 Q136 384 192 386 Q298 393 323 392 L358 394 Q371 396 389 394 L452 385 L475 380 L562 366 L584 362 L616 355 Q644 360 662 357 Q676 352 694 337 L729 329 L736 318 L757 288',
+    shadow: 'M48 365 Q195 387 320 392 L385 394 L458 384 L585 362 L626 355 L660 357 Q696 343 726 318',
+  },
+  'rear-quarter': {
+    edge: 'M30 311 Q55 313 56 342 Q61 353 70 353 L130 357 Q143 363 163 365 L210 367 Q311 367 376 374 L406 376 Q423 380 453 376 Q496 382 522 375 Q531 372 540 364 L555 358 L579 350 L640 334 L665 330 Q685 327 704 315 L716 298 L745 263',
+    shadow: 'M71 344 L151 363 L217 365 Q302 365 412 376 L508 378 Q533 374 562 356 L648 333 L676 329 L708 303',
+  },
+  front: {
+    edge: 'M97 356 Q116 354 119 378 L128 387 L138 389 Q142 397 150 397 H189 Q386 393 554 397 H612 Q618 396 621 389 L631 388 L639 375 Q645 348 668 348',
+    shadow: 'M130 382 L151 396 H210 Q384 393 552 396 H605 L629 385',
+  },
+};
+// Only the 1967 and 1968 C10s share these tire positions and fender contours.
+// The rear wheel has a deeper lip. In the rear view it is on the left.
+const c70Root = '/designer/wheels/coys-c70-xl-v1';
+const earlyC10Wheels = {
+  side: {
+    openings: 'M80 302 C100 230 188 235 212 299 V392 H80Z M525 307 C544 227 627 230 652 300 V392 H525Z',
+    faces: [
+      [`${c70Root}/side.webp`, 145.5, 309, 51, 51, 0],
+      [`${c70Root}/side.webp`, 589, 308.5, 51, 51, 0],
+    ],
+  },
+  'front-quarter': {
+    openings: 'M345 337 C361 287 383 255 405 255 C430 255 446 303 450 330 V412 H345Z M624 312 C640 260 653 241 667 241 C687 241 696 274 698 308 V380 H624Z',
+    faces: [
+      [`${c70Root}/front.webp`, 396, 327, 38.5, 61, 3],
+      [`${c70Root}/rear.webp`, 663, 302, 25, 49, 3.5],
+    ],
+  },
+  'rear-quarter': {
+    openings: 'M485 312 C500 290 518 232 535 231 C557 233 559 296 559 326 V401 H485Z M654 310 C661 268 674 223 684 223 C703 223 702 265 702 285 V352 H654Z',
+    faces: [
+      [`${c70Root}/rear.webp`, 525.5, 307, 24.5, 60, 3.5],
+      [`${c70Root}/front.webp`, 680.5, 274, 18, 49, 3],
+    ],
+  },
+  front: { openings: '', faces: [] },
+} as const;
+for (const vehicle of [c10Studio, c10Studio1968]) {
+  for (const view of views) {
+    const pack = vehicle.views[view].studio!;
+    pack.rockerOnly = earlyC10Rocker[view];
+    const wideGlass = view === 'rear-quarter' && vehicle.year === 1968
+      ? ' M290 134 Q294 95 307 76 Q310 70 321 70 L534 68 Q546 68 547 80 L553 137Z' : '';
+    pack.cabBoundary = {
+      path: earlyCabEdges[view], glass: earlyCabGlass[view] + wideGlass,
+      offsets: earlyC10Rocker[view].offsets,
+    };
+    pack.wheelPhotos = {
+      [coysC70.id]: { ...earlyC10Wheels[view], offsets: earlyC10Rocker[view].offsets },
+    };
+  }
+}
+
+// These contours are in the final 768 x 512 frame. The tire positions,
+// bumper guards and tailpipe differ between the C10 photo sets.
+const c10Floor1969 = {
+  side: {
+    edge: 'M10 328 L34 343 Q36 351 44 351 L77 353 L109 357 Q118 365 136 365 H160 L218 362 L409 358 L429 357 L517 357 Q558 365 573 365 H592 L615 358 L650 349 L701 343 L724 347 Q737 343 738 324 L760 319',
+    shadow: 'M51 343 Q91 354 123 364 H166 L232 361 L423 355 L520 356 Q569 367 599 364 L651 350 L726 334',
+  },
+  'front-quarter': {
+    edge: 'M14 344 L44 361 Q47 369 57 369 L128 378 Q250 386 326 388 L350 389 Q365 392 391 390 L449 384 L481 376 L558 365 L619 355 Q654 357 676 349 L707 336 L724 329 Q734 321 735 308 H757',
+    shadow: 'M65 361 Q183 383 328 388 Q375 393 447 384 L618 354 L666 354 L718 326',
+  },
+  'rear-quarter': {
+    edge: 'M24 309 L55 330 Q61 344 72 345 L111 350 Q138 358 175 358 L358 365 L413 367 L450 368 Q465 378 499 377 Q520 377 536 364 L555 353 L622 349 L679 335 L700 329 Q708 321 708 301 H731',
+    shadow: 'M80 333 L155 359 L213 359 L406 365 Q453 365 468 376 Q507 381 537 362 L564 353 L631 347 L682 330 L697 312',
+  },
+  front: {
+    edge: 'M120 347 Q143 347 150 367 Q155 383 166 389 H201 Q381 382 553 389 H594 Q607 389 612 368 Q618 346 643 346',
+    shadow: 'M163 384 L173 389 H210 Q385 384 555 389 H590 L599 383',
+  },
+};
+const squareBodySideShadow = 'M43 349 L90 356 Q111 381 131 380 H154 Q177 375 189 361 L220 361 L434 364 L515 361 L543 361 Q560 380 578 380 H604 Q625 375 643 351 L722 346';
+const c10Floor1973 = (guards: boolean) => ({
+  side: {
+    edge: 'M0 348 L22 361 L30 361 L87 362 Q105 383 131 381 H151 Q169 380 183 366 L216 366 L438 369 L516 367 L545 366 Q558 381 573 381 H604 Q619 380 640 358 L668 356 L709 371 Q716 372 714 360 L736 355 L746 361 H762 L768 344',
+    shadow: squareBodySideShadow,
+  },
+  'front-quarter': {
+    edge: `M0 367 Q19 363 29 360 Q31 379 42 382 L102 388 ${guards ? 'L107 393 L122 394 L122 390' : ''} L150 391 L212 395 ${guards ? 'L216 399 L239 400 L239 397' : ''} L246 397 L353 399 L366 398 Q380 412 395 411 L421 409 Q441 406 454 385 L472 384 L566 374 L613 364 Q626 382 647 379 Q668 381 678 354 L725 347 Q735 342 735 320 H760`,
+    shadow: 'M47 370 L130 390 L240 395 L347 397 Q366 397 386 410 L415 410 Q438 403 451 383 L569 369 L609 358 Q629 384 661 376 L688 346 L725 338',
+  },
+  'rear-quarter': {
+    edge: 'M0 335 L30 353 Q32 362 42 363 L119 366 Q138 377 160 373 L189 369 Q264 376 348 373 L406 361 Q418 389 439 391 L453 391 Q481 391 505 361 L590 359 L653 353 Q694 360 712 339 H734 L762 320',
+    shadow: 'M48 353 L121 362 Q149 378 191 365 L344 369 L406 356 Q422 394 446 391 Q487 391 506 355 L632 351 L685 354 L733 324',
+  },
+  front: {
+    edge: `M109 363 L137 393 Q138 414 150 414 H191 Q201 413 208 396 H276 ${guards ? 'V404 H300 V396' : ''} L335 398 H435 L459 396 ${guards ? 'V404 H482 V396' : ''} H555 Q562 415 575 415 H614 Q626 410 628 386 L650 357`,
+    shadow: 'M153 413 H192 Q205 412 226 391 H536 Q561 412 574 414 H610',
+  },
+});
+const c10Floor1981 = (guards: boolean) => ({
+  side: {
+    shadow: squareBodySideShadow,
+    edge: 'M0 342 L15 358 L42 361 L84 363 Q100 380 121 380 H153 Q170 377 184 366 L215 368 L427 370 L518 367 L546 365 Q563 381 581 380 H603 Q621 377 640 357 L669 355 L708 371 Q716 372 714 360 L735 354 L746 361 H763 L768 343',
+  },
+  'front-quarter': {
+    edge: `M-12 364 H19 Q23 384 36 387 L88 391 ${guards ? 'V399 H111 V394' : ''} L136 396 L204 402 ${guards ? 'V406 H229' : ''} L233 403 L352 404 Q364 419 387 420 L416 418 Q434 417 451 393 L463 392 L561 378 L620 366 Q630 381 653 379 Q678 378 691 351 L743 350 Q753 342 753 321 H768`,
+    shadow: 'M39 375 L120 395 L216 400 L352 403 Q369 421 389 419 H409 Q427 417 451 388 L560 374 L619 361 Q642 386 671 374 L695 344 L734 337',
+  },
+  'rear-quarter': {
+    edge: 'M0 347 L30 355 Q32 365 46 365 L190 370 L351 372 L416 361 Q432 386 452 385 L463 384 Q489 382 511 360 L533 363 L640 354 L670 346 Q700 347 738 337 Q751 332 751 309 H768',
+    shadow: 'M44 356 Q233 376 349 367 L416 356 Q433 387 453 385 L465 383 Q489 382 511 355 L532 357 L641 349 L693 342 L720 326',
+  },
+  front: {
+    edge: `M106 363 L137 394 Q143 417 156 418 H192 Q203 417 211 403 L276 406 ${guards ? 'V413 H299 V406' : ''} H462 ${guards ? 'V413 H484 V406' : ''} L554 403 Q559 419 569 419 H607 Q619 419 627 397 L654 361`,
+    shadow: 'M154 415 H192 Q208 416 225 398 L525 399 Q550 399 563 415 H610',
+  },
+});
+for (const truck of vehicles.filter((v) => v.model === 'C10')) {
+  const floor = truck.year <= 1968 ? earlyC10Floor : truck.year <= 1972 ? c10Floor1969
+    : truck.year <= 1980 ? c10Floor1973(truck.year === 1973) : c10Floor1981(truck.year === 1983);
+  for (const view of views) {
+    const pack = truck.views[view].studio!;
+    // Square-body trucks sit higher above the floor between the wheels.
+    pack.frameFloor = { ...floor[view], strength: truck.year >= 1973 ? .72 : 1 };
+  }
+}
 
 const rockerK10 = vehicles.find((vehicle) => vehicle.id === 'Chevrolet-K10-1971-1972')!;
 // Refined rear cab and Rocker edges use a separate pack; other views and
@@ -1289,7 +1436,7 @@ vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
   };
 
 // The early C10 scenes share the same slivers of studio floor inside the
-// wheel wells across all five wheel choices. Each body family has different
+// wheel wells across wheel choices. Each body family has different
 // tire edges. Stop the shadow at the bottom of each lowered fender.
 for (const truck of vehicles.filter((v) => v.model === 'C10' && v.year <= 1972)) {
   const early = truck.year <= 1968;
@@ -1570,6 +1717,14 @@ export function allowedStances(direction: Direction) {
 
 /** Wheel choices must have artwork for the selected roof and height in every view. */
 export function availableWheelIds(vehicle: Vehicle, c: Pick<Configuration, 'stance' | 'roof'>): string[] {
+  const photos = Object.keys(vehicle.views.side.studio?.wheelPhotos ?? {}).filter((id) =>
+    views.every((view) => {
+      const pack = vehicle.views[view].studio;
+      const mount = pack?.wheelPhotos?.[id];
+      return mount?.faces.length === (view === 'front' ? 0 : 2) &&
+        (c.stance === 'stock' || (pack?.stanceRoots?.[c.stance] &&
+          (view === 'front' || mount.offsets[c.stance] !== undefined)));
+    }));
   const staggered = views.every((view) => {
     const pack = vehicle.views[view].studio;
     return pack?.rimMount?.hubs.length === (view === 'front' ? 0 : 2) &&
@@ -1581,7 +1736,7 @@ export function availableWheelIds(vehicle: Vehicle, c: Pick<Configuration, 'stan
     return c.roof === 'Top off' && pack?.openTopRoot ? pack.openTopWheelScenes : pack?.wheelScenes;
   };
   return ['street-temp', ...Object.keys(scenesFor('side') ?? {}).filter((id) =>
-    id !== 'street-temp' && views.every((view) => Boolean(scenesFor(view)?.[id]?.[c.stance]))), ...staggered];
+    id !== 'street-temp' && views.every((view) => Boolean(scenesFor(view)?.[id]?.[c.stance]))), ...photos, ...staggered];
 }
 
 export function normalize(input: unknown): Configuration {
@@ -1683,7 +1838,8 @@ export function summary(c: Configuration): Record<string, string> {
       c.paintMode === 'Two-tone' ? c.twoToneStyle : 'Not applicable',
     [v.model === 'Bronco' ? 'Front cab roof' : 'Contrasting roof']: v.model === 'Bronco' ? 'Body color (fixed steel roof)' : upperCab ? c.secondaryColor : c.contrastRoof ? c.roofColor : 'No',
     'Cab paint coverage': upperCab ? 'Roof and pillars' : c.contrastRoof ? ['C10', 'K10'].includes(v.model) && v.year >= 1973 ? 'Roof and cab back; door window frames stay body color' : c.cabPaint : 'Body color',
-    Wheels: staggeredSet ? `${staggeredSet.style.brand} ${staggeredSet.style.label} · ${staggeredSet.label}`
+    Wheels: c.wheelId === coysC70.id ? coysC70.label
+      : staggeredSet ? `${staggeredSet.style.brand} ${staggeredSet.style.label} · ${staggeredSet.label}`
       : titan7Package?.wheel ?? kmcWheelOptions.find((wheel) => wheel.id === c.wheelId)?.label ?? (c.wheelId === 'baja-black'
       ? 'American Racing Baja - Black'
       : c.wheelId === 'baja-polished'
@@ -1692,7 +1848,8 @@ export function summary(c: Configuration): Record<string, string> {
       ? `${sizedWheelOptions.find((wheel) => c.wheelId.startsWith(`${wheel.id}-`))!.summary} · ${c.wheelId.endsWith('20') ? '20' : '18'}″`
       : v.model === 'K5' && c.stance !== 'stock' ? 'Street wheels'
       : v.model === 'OBS' || v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
-    Tires: staggeredSet ? 'Low-profile street tires · confirm size and clearance' : titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
+    Tires: c.wheelId === coysC70.id ? 'Low-profile street tires with a thin white stripe · size to be confirmed'
+      : staggeredSet ? 'Low-profile street tires · confirm size and clearance' : titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
     [v.roofOptions.length && v.model !== 'K5' ? 'Rear hardtop' : 'K5 roof']: v.roofOptions.length ? c.roof : 'Not applicable',
     ...(v.model === 'K5' ? { Interior: v.interiorDescription ?? 'Black dash and roll bar; gray/black patterned seat centers with light outer upholstery' } : {}),
     ...(v.model === 'Bronco' ? { Interior: 'Black vinyl upholstery' } : {}),

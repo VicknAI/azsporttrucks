@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   paintPresetsFor,
+  coysC70,
   kmcWheelOptions,
   staggeredWheelSets,
   staggeredWheelStyles,
@@ -837,6 +838,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                   options={[{ id: 'street-temp', label: loweredK5 ? 'Street' : 'Stock' },
                     ...[{ id: 'baja-polished', label: 'American Racing Baja — Polished' }, { id: 'baja-black', label: 'American Racing Baja - Black' }, ...kmcWheelOptions, ...titan7Packages].filter((wheel) => availableWheels.includes(wheel.id)),
                     ...availableSizedWheels,
+                    ...(availableWheels.includes(coysC70.id) ? [coysC70] : []),
                     ...staggeredWheelStyles.filter((style) => availableSets.some((set) => set.style.id === style.id))]}
                   onChange={(style) => {
                     const sets = availableSets.filter((set) => set.style.id === style);
@@ -863,7 +865,15 @@ export function Designer({ children }: { children?: ReactNode }) {
                   onChange={(wheelId) => update({ wheelId })} />
               )}
               <p className="design-note">
-                {selectedSet ? (
+                {config.wheelId === coysC70.id ? (
+                  <>
+                    Chrome with a deeper rear lip and a thin white stripe on the tire. COYS sells the Chevy center decal separately.
+                    <br />
+                    <a href={coysC70.url} target="_blank" rel="noopener noreferrer" className="underline">
+                      See the C-70 mounted on a Chevy at COYS <ArrowUpRight size={14} className="inline" aria-hidden="true" />
+                    </a>
+                  </>
+                ) : selectedSet ? (
                   <>
                     {selectedSet.style.brand} {selectedSet.style.label} · 5×5 shown. {selectedSet.style.id === 'uc143' && 'Also offered in 6×5.5. '}
                     {squarebodyC10
@@ -887,6 +897,8 @@ export function Designer({ children }: { children?: ReactNode }) {
                   ? 'Compare Stock, American Racing Baja, and KMC Impact wheels. Tire size and ride height stay as pictured.'
                   : squarebodyC10
                   ? 'Compare stock wheels, 18″ or 20″ Torq Thrust II and Rocket Racing Attack wheels, or the silver UC143 Scottsdale in 20″ or 22″.'
+                  : availableWheels.includes(coysC70.id)
+                  ? 'Try the 20″ COYS C-70 XL Forged in chrome, or compare Torq Thrust II and Rocket Racing Attack in 18″ or 20″.'
                   : availableWheels.includes('rocket-attack-18')
                   ? `Compare ${loweredK5 ? 'Street' : 'Stock'}, Torq Thrust II, and Rocket Racing Attack. Choose 18″ or 20″ wheels; the 20″ option has a shorter tire sidewall. Nick will confirm final sizes and fitment.`
                   : vehicle.views.side.studio?.wheelScenes

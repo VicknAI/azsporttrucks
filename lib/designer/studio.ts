@@ -30,6 +30,12 @@ export type StudioPack = {
   paintMaskExtension?: string;
   /** Fill background leaks between the tires and lowered fenders in scene coordinates. */
   wheelWellShadows?: Partial<Record<Configuration['stance'], string>>;
+  /** High-resolution wheel and sidewall photos on fixed tires. Only the arches move. */
+  wheelPhotos?: Record<string, {
+    openings: string;
+    offsets: Record<string, number>;
+    faces: readonly (readonly [file: string, cx: number, cy: number, rx: number, ry: number, tilt: number])[];
+  }>;
   /** Place only the metal rims from wheelScenes over the stock studio scene. */
   wheelFaces?: {
     source: [cx: number, cy: number, rx: number, ry: number];
@@ -47,6 +53,10 @@ export type StudioPack = {
   };
   /** Additional cab coverage in source coordinates, bounded by the body paint mask. */
   cabMaskExtension?: string;
+  /** Limit contrasting paint to the cab sheet metal as the body moves. */
+  cabBoundary?: { path: string; glass: string; offsets: Record<string, number> };
+  /** Lower contour and contact shadow in the laying-frame scene. */
+  frameFloor?: { edge: string; shadow: string; strength: number };
   /** Extra center-band coverage, clipped to painted metal at each ride height. */
   centerBandMaskExtension?: {
     path: string;
@@ -185,6 +195,74 @@ function clipToFenders(mount: NonNullable<StudioPack['rimMount']>, c: Configurat
   return `<clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 -${rise})"/></clipPath><g clip-path="url(#${id}-arches)">${faces}</g>`;
 }
 
+function renderWheelPhotos(c: Configuration, pack: StudioPack, prefix: string) {
+  const mount = pack.wheelPhotos?.[c.wheelId];
+  if (!mount?.faces.length) return '';
+  const id = `${prefix}-photos`;
+  const drop = mount.offsets[c.stance] ?? 0;
+  // Work in a unit circle for each face. The dark shoulder hides the white
+  // lettering on the original sidewall, leaving the tread and contact patch intact.
+  const faces = mount.faces.map(([file, x, y, rx, ry, tilt]) =>
+    `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${rx} ${ry})">
+      <ellipse rx="1.09" ry="1.065" fill="#161619"/>
+      <image href="${file}" x="-1" y="-1" width="2" height="2" preserveAspectRatio="none" clip-path="url(#${id}-face)"/>
+      <ellipse rx="1.09" ry="1.065" fill="url(#${id}-shade)"/>
+    </g>`).join('');
+  return `<defs>
+    <clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 ${drop})"/></clipPath>
+    <clipPath id="${id}-face"><circle r="1"/></clipPath>
+    <linearGradient id="${id}-shade" x2="0" y2="1">
+      <stop offset="${drop / 120}" stop-color="#05060a" stop-opacity=".65"/>
+      <stop offset="${.35 + drop / 120}" stop-color="#05060a" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#05060a" stop-opacity=".12"/>
+    </linearGradient>
+  </defs><g data-layer="wheel-photos" clip-path="url(#${id}-arches)">${faces}</g>`;
+}
+
+// The original lowered packs have cut lines from moving the body over the
+// floor. Blend in the same floor just below them, outside the truck only.
+function renderFrameFloor(floor: NonNullable<StudioPack['frameFloor']>, prefix: string) {
+  const id = `${prefix}-floor`;
+  const bounds = 'x="0" y="254" width="768" height="210"';
+  return `<defs>
+    <filter id="${id}-feather" filterUnits="userSpaceOnUse" ${bounds}><feGaussianBlur stdDeviation="1.25"/></filter>
+    <mask id="${id}-clip" maskUnits="userSpaceOnUse" ${bounds}>
+      <path d="${floor.edge} V470 H0 Z" fill="white" filter="url(#${id}-feather)"/>
+    </mask>
+    <filter id="${id}-soft" filterUnits="userSpaceOnUse" ${bounds}><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="${id}-contact" filterUnits="userSpaceOnUse" ${bounds}><feGaussianBlur stdDeviation="2.5"/></filter>
+    <linearGradient id="${id}-ends">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".07" stop-color="white"/>
+      <stop offset=".93" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="${id}-blend" maskUnits="userSpaceOnUse" ${bounds}>
+      <path d="${floor.edge}" fill="none" stroke="url(#${id}-ends)" stroke-width="42" filter="url(#${id}-soft)"/>
+    </mask>
+    <path id="${id}-shadow" d="${floor.shadow}" fill="none" stroke="#090a0e" stroke-linejoin="round" stroke-linecap="round"/>
+  </defs><g data-layer="frame-floor" mask="url(#${id}-clip)">
+    <g mask="url(#${id}-blend)"><use href="#${prefix}-scene" transform="translate(0 -186) scale(1 1.28)"/></g>
+    <use href="#${id}-shadow" stroke-width="19" opacity="${.72 * floor.strength}" filter="url(#${id}-soft)"/>
+    <use href="#${id}-shadow" stroke-width="6" opacity="${.92 * floor.strength}" filter="url(#${id}-contact)"/>
+  </g>`;
+}
+
+// The lowered cutouts have a second outline just outside the roof. Blend
+// the intact original cab into the backdrop, ending above the wheel wells.
+function renderCabSource(pack: StudioPack, prefix: string, offset: number) {
+  if (!offset) return '';
+  const id = `${prefix}-cab-source`;
+  return `<defs>
+    <image id="${id}" href="${pack.root}/studio.png" width="${pack.width}" height="${pack.height}"/>
+    <filter id="${id}-fade" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="19"/></filter>
+    <mask id="${id}-blend" maskUnits="userSpaceOnUse" x="0" y="-${offset}" width="768" height="${offset + 220}">
+      <rect x="106" y="-80" width="562" height="250" fill="white" filter="url(#${id}-fade)"/>
+    </mask>
+  </defs><g transform="translate(0 ${offset})" mask="url(#${id}-blend)">
+    <use href="#${id}" transform="translate(0 2) scale(1 -2)"/>
+    <use href="#${id}"/>
+  </g>`;
+}
+
 /** Composite supplied raster artwork; geometry and masks belong to the asset pack. */
 export function renderStudio(
   c: Configuration,
@@ -208,8 +286,13 @@ export function renderStudio(
     ? `<g data-layer="detail-overlay"><defs><clipPath id="${prefix}-detail-clip" clipPathUnits="userSpaceOnUse">${overlay.clipPath}</clipPath>${detailTone}</defs><image href="${overlay.file}" x="${overlay.offset[0]}" y="${overlay.offset[1]}" width="${overlay.size[0]}" height="${overlay.size[1]}" clip-path="url(#${prefix}-detail-clip)"${detailTone ? ` filter="url(#${prefix}-detail-tone)"` : ''}/></g>`
     : '';
   if (pack.paintScene) {
+    const floor = c.stance === 'frame' && pack.frameFloor;
+    const cab = pack.cabBoundary;
+    const cabOffset = cab?.offsets[c.stance] ?? 0;
     const shadow = pack.wheelWellShadows?.[c.stance];
-    const wells = shadow ? `<path data-layer="wheel-well-shadow" fill="#111213" d="${shadow}"/>` : '';
+    const sceneDetails = renderCabSource(pack, prefix, cabOffset)
+      + (shadow ? `<path data-layer="wheel-well-shadow" fill="#111213" d="${shadow}"/>` : '')
+      + renderWheelPhotos(c, pack, prefix);
     const lowered = pack.loweredWheels;
     const offset = lowered?.offsets[c.stance];
     const fixedTires = lowered && offset !== undefined;
@@ -252,6 +335,19 @@ export function renderStudio(
       : c.roofColor;
     const roofTint = hardtop ? c.roof !== 'Top off' : c.contrastRoof;
     const maskDefinitions = masks.map((name) => {
+      if (cab && (name === 'paint' || (name === 'cab' && roofTint))) {
+        // Exclude reflections on the glass from both colors. Use the full
+        // paint silhouette to fill the original cab mask's missing crown.
+        const outline = name === 'cab' ? cab.path : `M0 -${cabOffset}H${width}V${height}H0Z ${cab.glass}`;
+        const crown = name === 'cab' ? `<rect width="${width}" height="${height}" fill="white" mask="url(#${prefix}-paint-mask)"/>` : '';
+        const protectGlass = name === 'cab' ? ` clip-path="url(#${prefix}-paint-edge)"` : '';
+        return `<clipPath id="${prefix}-${name}-edge"><path d="${outline}" clip-rule="evenodd" transform="translate(0 ${cabOffset})"/></clipPath>
+          <mask id="${prefix}-${name}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}" style="mask-type:alpha">
+            <g clip-path="url(#${prefix}-${name}-edge)">
+              <image href="${root}/${name}-mask.png" width="${width}" height="${height}"${protectGlass}/>${crown}
+            </g>
+          </mask>`;
+      }
       const extension = roofTint && pack.cabMaskExtension && (name === 'cab' || name === 'roof')
         ? `<path d="${pack.cabMaskExtension}" fill="white" mask="url(#${prefix}-paint-mask)"/>`
         : '';
@@ -310,7 +406,8 @@ export function renderStudio(
         : '';
       ground = `<defs><clipPath id="${prefix}-body"><path d="${edge}"/></clipPath></defs><image${sky ? ` id="${prefix}-ground"` : ''} href="${scene}" width="${width}" height="${height}"/>${sky}${mounted}${contact}<g data-drop="${shift}" transform="translate(0 ${shift})" clip-path="url(#${prefix}-body)">`;
     }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"/>${wells}<g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!hardtop && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : mounted}</svg>`;
+    const base = `<image data-layer="reference-artwork" href="${scene}" width="${width}" height="${height}"${floor ? ` id="${prefix}-scene"` : ''}/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} customizable studio artwork"><defs><image id="${prefix}-texture" href="${root}/paint-texture.png" width="${width}" height="${height}"/>${maskDefinitions}${cabDefinition}${rockerDefinition}</defs>${ground}${base}${sceneDetails}<g data-layer="paint-mask">${tint('paint', c.color)}${c.paintMode === 'Two-tone' ? tint(cabPath ? 'upper-cab' : rocker ? 'rocker' : 'center-band', c.secondaryColor) : ''}</g><g data-layer="roof">${roofTint ? tint(!hardtop && c.cabPaint === 'Roof and pillars' ? 'cab' : 'roof', roofColor) : ''}</g>${detailOverlay}${wheels}${ground ? '</g>' : mounted}${floor ? renderFrameFloor(floor, prefix) : ''}</svg>`;
   }
   if (pack.fixedAppearance) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${pack.viewport.join(' ')}" role="img" aria-label="${ariaLabel} red and white reference artwork"><image data-layer="reference-artwork" href="${root}/studio.png" width="${width}" height="${height}"/>${detailOverlay}</svg>`;

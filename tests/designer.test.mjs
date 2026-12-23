@@ -38,6 +38,7 @@ const {
   defaultConfiguration,
   allowedStances,
   availableWheelIds,
+  coysC70,
   wheelCatalog,
   staggeredWheelSets,
   summary,
@@ -1305,6 +1306,89 @@ test('1969–1970 K10 keeps its original tires, body and paint edges across whee
   }
 });
 
+test('COYS C-70 stays on the 1967 and 1968 C10 through sharing, quotes and export', async () => {
+  const supported = ['Chevrolet-C10-1967', 'Chevrolet-C10-1968'];
+  const files = new Set();
+  for (const vehicle of vehicles) {
+    const enabled = supported.includes(vehicle.id);
+    for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+      const c = normalize({ vehicleId: vehicle.id, stance, wheelId: coysC70.id });
+      assert.equal(availableWheelIds(vehicle, c).includes(coysC70.id), enabled);
+      assert.equal(c.wheelId === coysC70.id, enabled);
+      if (!enabled) continue;
+      assert.deepEqual(readShare(shareHash(c)), c);
+      assert.match(summary(c).Wheels, /COYS C-70 XL Forged.*20″ Chrome/);
+      assert.match(summary(c).Tires, /thin white stripe/);
+      const draft = prepareQuoteEmail({ configuration: c, buildNumber: 'test', contact: {}, photoCount: 0 });
+      assert.ok(draft.body.includes(coysC70.label));
+      for (const view of views) {
+        const svg = renderSvg(c, view);
+        if (view === 'front') {
+          assert.equal(svg, renderSvg({ ...c, wheelId: 'street-temp' }, view));
+          continue;
+        }
+        const names = [...svg.matchAll(/href="[^"]*\/coys-c70-xl-v1\/(\w+)\.webp"/g)].map((m) => m[1]);
+        assert.deepEqual(names, view === 'side' ? ['side', 'side']
+          : view === 'front-quarter' ? ['front', 'rear'] : ['rear', 'front']);
+        assert.ok(svg.indexOf('data-layer="wheel-photos"') < svg.indexOf('data-layer="paint-mask"'));
+        assert.ok(svg.includes('clip-path="url(#truck-photos-arches)"'));
+        const embedded = await embedArtwork(svg, async (path) => {
+          if (!path.endsWith('.webp')) return 'data:image/png;base64,AAAA';
+          const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+          assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+          files.add(path);
+          return `data:image/webp;base64,${bytes.toString('base64')}`;
+        });
+        assert.ok(!embedded.includes('/designer/'));
+        assert.ok(embedded.includes('data:image/webp;base64,'));
+      }
+    }
+  }
+  assert.equal(files.size, 3);
+});
+
+test('early C10 cab paint follows the body without covering the glass', () => {
+  const offsets = { side: [0, 8, 16, 36], 'front-quarter': [0, 10, 20, 41],
+    'rear-quarter': [0, 10, 20, 41], front: [0, 9, 18, 30] };
+  const windows = new Set();
+  for (const year of [1967, 1968]) {
+    const vehicle = vehicles.find((v) => v.id === `Chevrolet-C10-${year}`);
+    windows.add(vehicle.views['rear-quarter'].studio.cabBoundary.glass);
+    for (const [i, stance] of ['stock', 'drop2', 'drop4', 'frame'].entries()) {
+      const base = normalize({ vehicleId: vehicle.id, stance, paintMode: 'Two-tone', contrastRoof: true });
+      for (const view of views) {
+        const edge = vehicle.views[view].studio.cabBoundary.path;
+        const svg = renderSvg(base, view);
+        assert.ok(svg.includes(`d="${edge}" clip-rule="evenodd" transform="translate(0 ${offsets[view][i]})"`));
+        assert.ok(svg.includes('clip-path="url(#truck-paint-edge)"'));
+        assert.ok(svg.includes('clip-path="url(#truck-cab-edge)"'));
+        assert.ok(!renderSvg({ ...base, contrastRoof: false }, view).includes('truck-cab-edge'));
+      }
+    }
+  }
+  assert.equal(windows.size, 2);
+});
+
+test('the C10 floor follows each camera angle and works with every wheel only at full drop', () => {
+  for (const truck of vehicles.filter((v) => v.model === 'C10')) {
+    for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
+      const base = normalize({ vehicleId: truck.id, stance });
+      for (const view of views) {
+        const floor = truck.views[view].studio.frameFloor;
+        for (const wheelId of availableWheelIds(truck, base)) {
+          const rendered = renderSvg({ ...base, wheelId }, view);
+          assert.equal(rendered.includes('data-layer="frame-floor"'), stance === 'frame');
+          if (stance !== 'frame') continue;
+          assert.ok(rendered.includes('mask="url(#truck-floor-clip)"'));
+          assert.ok(rendered.includes('href="#truck-scene"'));
+          assert.ok(rendered.includes(`d="${floor.edge}"`));
+          assert.ok(rendered.includes(`d="${floor.shadow}"`));
+        }
+      }
+    }
+  }
+});
+
 test('1967–1972 C10 tire gaps are shaded only inside the affected lowered views', async () => {
   const trucks = vehicles.filter((v) => v.model === 'C10' && v.year <= 1972);
   assert.equal(trucks.length, 4);
@@ -1313,7 +1397,7 @@ test('1967–1972 C10 tire gaps are shaded only inside the affected lowered view
     for (const view of views) {
       const expected = view === 'side' ? stance !== 'stock' : view !== 'front' && stance === 'frame';
       const wheels = availableWheelIds(truck, base);
-      assert.equal(wheels.length, 5);
+      assert.equal(wheels.length, truck.year <= 1968 ? 6 : 5);
       const paths = new Set();
       for (const wheelId of wheels) {
         const svg = renderSvg({ ...base, wheelId }, view);

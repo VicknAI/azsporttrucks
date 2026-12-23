@@ -283,6 +283,33 @@ test('square-body quotes preserve the year group, paint and wheel artwork', asyn
     await h.close();
   }
 });
+test('1967 and 1968 C10 quote previews keep the COYS wheels, contrasting cab and laying-frame floor', async () => {
+  for (const year of [1967, 1968]) {
+    const h = harness();
+    try {
+      const configuration = {
+        vehicleId: `Chevrolet-C10-${year}`, stance: 'frame', wheelId: 'coys-c70-xl-20',
+        color: '#087fb8', paintMode: 'Two-tone', contrastRoof: true, roofColor: '#f1eee5',
+      };
+      const response = await h.request(post(payload({ configuration: JSON.stringify(configuration) })));
+      assert.equal(response.status, 201);
+      await h.settle();
+      const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
+      const saved = JSON.parse(row.configuration_json);
+      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
+      const review = await h.request(new Request(await privateLink(h.env, row.id)));
+      const html = await review.text();
+      assert.match(html, /COYS C-70 XL Forged/);
+      for (const view of ['side', 'front-quarter', 'rear-quarter', 'front']) {
+        assert.ok(html.includes(`url(#quote-${view}-cab-edge)`));
+        assert.ok(html.includes(`url(#quote-${view}-floor-clip)`));
+        assert.equal(html.includes(`url(#quote-${view}-photos-arches)`), view !== 'front');
+      }
+    } finally {
+      await h.close();
+    }
+  }
+});
 test('paired C10 quotes accept old IDs and retain historical private reviews and notifications', async () => {
   for (const firstYear of [1969, 1971]) {
     const groupId = `Chevrolet-C10-${firstYear}-${firstYear + 1}`;
