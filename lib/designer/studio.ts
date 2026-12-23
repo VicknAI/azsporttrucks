@@ -12,6 +12,8 @@ export type WheelPhotoMount = {
   mirror?: boolean;
 };
 
+type RimHub = readonly [cx: number, cy: number, rx: number, ry: number, tilt: number, direction: number];
+
 export type StudioPack = {
   root: string;
   fixedAppearance?: boolean;
@@ -24,7 +26,11 @@ export type StudioPack = {
   rockerOnly?: 'mask' | { path: string; offsets: Record<string, number> };
   solidOnly?: boolean;
   rimMount?: {
-    hubs: readonly (readonly [cx: number, cy: number, rx: number, ry: number, tilt: number, direction: number])[];
+    /** Optional replacement for the stock faces in the original studio shot. */
+    stockPhoto?: string;
+    hubs: readonly RimHub[];
+    /** Front and rear hubs in the same truck's side view, used for wheel scale. */
+    profileHubs: readonly [RimHub, RimHub];
     openings?: string;
     rise?: Record<string, number>;
   };
@@ -101,96 +107,63 @@ export type StudioPack = {
   }[];
 };
 
-// Project one design onto both fixed hubs. The deeper rear barrel is visible
-// from the quarter views. The body clipping path hides the tops when lowered.
-function renderStaggeredRims(c: Configuration, pack: StudioPack, prefix: string) {
+// Project each axle photo into the fixed tire. The first hub always belongs
+// to the front axle, even when it is farther from the camera.
+function renderMountedRims(c: Configuration, pack: StudioPack, prefix: string) {
   const mount = pack.rimMount;
   if (!mount?.hubs.length) return '';
   const set = staggeredWheelSets.find((option) => option.id === c.wheelId);
-  if (!set) return '';
-  const torq = set.style.id === 'vn215';
-  const black = set.style.id === 'u121';
-  const polished = set.style.id === 'uc144';
-  const scottsdale = set.style.id === 'uc143';
+  const folder = set?.style.photoPack ?? (c.wheelId === 'street-temp' ? mount.stockPhoto : undefined);
+  if (!folder) return '';
   const id = `${prefix}-rims`;
-  const gradient = (name: string, colors: string[], horizontal = false) =>
-    `<linearGradient id="${id}-${name}" x2="${horizontal ? 1 : 0}" y2="${horizontal ? 0 : 1}">${colors.map((color, i) =>
-      `<stop offset="${i / (colors.length - 1)}" stop-color="#${color}"/>`).join('')}</linearGradient>`;
-  const repeat = (count: number, shape: string, offset = 0) => Array.from({ length: count }, (_, i) =>
-    `<g transform="rotate(${offset + 360 * i / count})">${shape}</g>`).join('');
-  const chrome = `url(#${id}-chrome)`;
-  const metal = `url(#${id}-metal)`;
-  const spokes = torq
-    ? '<path d="M-9 -17 Q-9 -51 -21 -87 Q0 -94 21 -87 Q9 -51 9 -17 Z"/>'
-    : '<path d="M-15 -22 Q-9 -31 -8 -44 L-8 -72 Q-8 -81 -14 -85 H14 Q8 -81 8 -72 L8 -44 Q9 -31 15 -22 Z"/>';
-  // The UC144 has six broad polished spokes. The Scottsdale has ten
-  // rectangular slots around a recessed silver center.
-  const face = polished
-    ? `<circle r="82" fill="none" stroke="${chrome}" stroke-width="6"/>
-       ${repeat(6, `<path d="M-27 -30 L-15 -51 Q-13 -55 -14 -63 L-16 -76 Q-17 -80 -27 -81 V-88 H27 V-81 Q17 -80 16 -76 L14 -63 Q13 -55 15 -51 L27 -30 Z" fill="url(#${id}-polish)" stroke="#bab9b9" stroke-width="1.4"/>`)}
-       <circle r="43" fill="url(#${id}-polish)"/>`
-    : scottsdale
-    ? `<circle r="83" fill="url(#${id}-silver)"/>
-       ${repeat(10, '<path d="M-9 -77 Q0 -79 9 -77 Q12 -77 11 -74 L10 -69 Q10 -67 7 -67 Q0 -68 -7 -67 Q-10 -67 -10 -69 L-11 -74 Q-12 -77 -9 -77 Z" fill="#262529" stroke="#f7f6f4" stroke-width="1.3"/>')}
-       <circle r="60" fill="url(#${id}-silver)" stroke="#949499" stroke-width="2"/>
-       <circle r="55" fill="none" stroke="#f6f6f4" stroke-width="2"/>`
-    : `<use href="#${id}-spokes"/><circle r="${torq ? 31 : 34}" fill="${metal}"/>`;
-  const defs = `<defs>
-    ${gradient('chrome', ['827f7e','fffcf6','cccac8','ffffff','444246','797777','fefdfa','b0adac','fffcf7'])}
-    ${gradient('polish', ['8b8988','e4e3e2','f8f9fb','a1a1a6','ececee','bfbfc2','fefefe'], true)}
-    ${gradient('silver', ['acadb3','e3e4e7','c8c9ce','b0b1b5','eeeeee'])}
-    ${gradient('barrel', ['18191e','49494e','dad9d9','9b9899','252329','7e7b7a','dfdeda','928e8c'])}
-    ${gradient('rotor', ['19191d','484748','686461','86807b','4e4946'])}
-    ${gradient('metal', black ? ['09090c','28282c','050507','141418','434448','111114'] :
-      torq ? ['212126','444349','79777a','56555a','28282d'] :
-        ['242429','78777b','48474b','4f4e52','9c9999','2e2d31'], true)}
-    <radialGradient id="${id}-shade" cx="50%" cy="75%" r="78%"><stop offset=".38" stop-color="#09090c" stop-opacity="0"/><stop offset="1" stop-color="#040507" stop-opacity=".63"/></radialGradient>
-    <linearGradient id="${id}-arch-shadow" x2="0" y2="1"><stop offset=".2" stop-color="#070709" stop-opacity=".76"/><stop offset=".56" stop-color="#070709" stop-opacity="0"/></linearGradient>
-    <radialGradient id="${id}-cap" cx="26%" cy="32%" r="70%"><stop stop-color="#fff"/><stop offset=".46" stop-color="#dededc"/><stop offset=".74" stop-color="#948e89"/><stop offset="1" stop-color="#e9e6e4"/></radialGradient>
-    <clipPath id="${id}-dish"><circle r="82"/></clipPath>
-    <clipPath id="${id}-opening"><circle r="89"/></clipPath>
-    <g id="${id}-spokes" fill="${metal}" stroke="${black ? '#09090c' : '#222125'}" stroke-width="1.6">${repeat(torq ? 5 : 10, spokes)}</g>
-    <g id="${id}-lugs"><circle cy="-25" r="6.3" fill="#131318"/><circle cy="-25" r="4" fill="${polished ? '#28262b' : chrome}" stroke="#767579"/></g>
-  </defs>`;
-
-  const rims = mount.hubs.map(([x, y, rx, ry, tilt, direction], axle) => {
-    // A little rubber stays visible beyond the lip on the narrow far wheel.
-    const scale = (set.diameter + 1) / 16 * (rx / ry < 0.55 ? 0.95 : 1);
-    const dish = axle ? 79 : 83;
-    const width = axle ? set.rear : set.front;
-    const depth = direction * (width - 6) * 5;
-    const angle = (axle ? 19 : -6) + (torq ? 0 : 6) + (polished ? 30 : 0);
-    return `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${rx * scale / 100} ${ry * scale / 100})">
-      <circle r="102" fill="#141416" stroke="#242426" stroke-width="3"/>
-      <circle r="98" fill="url(#${id}-barrel)" stroke="${chrome}" stroke-width="4"/>
-      <circle r="92" fill="none" stroke="${chrome}" stroke-width="2"/>
-      <g clip-path="url(#${id}-opening)">
-        <circle cx="${depth}" r="${dish}" fill="#111115" stroke="${chrome}" stroke-width="3"/>
-        <g transform="translate(${depth} 0)">
-          <g transform="translate(${direction * 8} 0) scale(${20 / set.diameter})">
-            <circle r="57" fill="url(#${id}-rotor)" stroke="#29282a" stroke-width="3"/>
-            <circle r="49" fill="none" stroke="#aba29a" stroke-opacity=".36"/>
-            <circle r="34" fill="#302e2e" stroke="#585554" stroke-width="2"/>
-            <path d="M40 -32 Q70 -31 62 20 L46 30 L38 13 Z" fill="#353336"/>
-          </g>
-          <g transform="scale(${dish / 82}) rotate(${angle})" clip-path="url(#${id}-dish)">
-            ${polished || scottsdale ? '' : `<use href="#${id}-spokes" transform="translate(${direction * 7} 2)" opacity=".42"/>`}
-            ${face}
-            ${polished || scottsdale ? `<circle r="31" fill="${chrome}" stroke="#6e6d6c" stroke-width="2"/>` : ''}
-            ${repeat(5, `<use href="#${id}-lugs"/>`, torq ? 36 : 18)}
-          </g>
-          <g transform="translate(${-direction * 6} 0)">
-            <circle r="${torq ? 17 : 14.5}" fill="${chrome}" stroke="#232329" stroke-width="2"/>
-            <circle r="11" fill="url(#${id}-cap)" stroke="#928f8d" stroke-width="1.5"/>
-          </g>
-        </g>
-        <circle r="89" fill="url(#${id}-shade)"/>
+  const shadowStart: Record<string, number> = { frame: 0.32, drop4: 0.1, drop2: 0.05 };
+  const shadow = shadowStart[c.stance] ?? 0;
+  // Both pickups are regular-cab short beds with a 117.5-inch wheelbase.
+  // The original studio wheels are oversize, so measure from axle to axle.
+  const [front, rear] = mount.profileHubs;
+  const pixelsPerInch = Math.abs(rear[0] - front[0]) / 117.5;
+  // On the angled C10 scenes the painted-in lip can extend past a 20-inch rim.
+  const coverLip = pack.wheelFaces && set?.diameter === 20;
+  const wheels = mount.hubs.map(([x, y, rx, ry, tilt, direction], axle) => {
+    // The OBS rear view looks down the opposite side. Use its own photos
+    // so neither the cap nor the reflections are mirrored.
+    const angle = direction === 0 ? 'side' : direction < 0 ? 'right' : 'left';
+    const file = `/designer/wheels/${folder}/${angle}-${axle === 0 ? 'front' : 'rear'}.webp`;
+    // Transfer side-view scale to each axle using its local perspective.
+    // Allow about half an inch of flange on each side and 6% rubber in the crop.
+    // A stock swap only needs enough overlap to cover the original lip.
+    const perspective = ry / mount.profileHubs[axle][3];
+    const radius = set ? (set.diameter + 1) * pixelsPerInch * perspective / 2 : ry * 1.045;
+    const height = radius * 1.06;
+    const aspect = direction === 0 && set ? 1 : rx / ry;
+    const width = height * (direction === 0 && !set ? (1 + aspect) / 2 : aspect);
+    // Stagger the valve stems in profile while keeping the arch shadow vertical.
+    const turn = axle === 1 && direction === 0 ? ' transform="rotate(-13)"' : '';
+    return `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${width} ${height})">
+      ${coverLip ? `<circle r="1.17" fill="url(#${id}-rubber)"/>` : ''}
+      <g mask="url(#${id}-blend)">
+        <image href="${file}" x="-1" y="-1" width="2" height="2" preserveAspectRatio="none"${turn}/>
+        <circle r="1" fill="url(#${id}-well)"/>
       </g>
-      <path d="M-74 61 A96 96 0 0 0 70 66" fill="none" stroke="#fffdfa" stroke-width="2.2"/>
-      ${c.stance === 'frame' ? `<circle r="102" fill="url(#${id}-arch-shadow)"/>` : ''}
     </g>`;
   });
-  const faces = `<g data-layer="staggered-rims" data-wheel="${set.id}">${defs}${rims.join('')}</g>`;
+  const faces = `<g data-layer="${set ? 'staggered' : 'stock'}-rims" data-wheel="${c.wheelId}"><defs>
+    ${coverLip ? `<radialGradient id="${id}-rubber">
+      <stop offset=".87" stop-color="#101013"/><stop offset=".92" stop-color="#1c1c1f"/>
+      <stop offset="1" stop-color="#28282a" stop-opacity="0"/>
+    </radialGradient>` : ''}
+    <radialGradient id="${id}-edge">
+      <stop offset=".965" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="${id}-blend" maskUnits="userSpaceOnUse" x="-1" y="-1" width="2" height="2">
+      <circle r="1" fill="url(#${id}-edge)"/>
+    </mask>
+    <linearGradient id="${id}-well" x2="0.15" y2="1">
+      <stop offset="${shadow}" stop-color="#090b10" stop-opacity=".57"/>
+      <stop offset="${shadow + 0.34}" stop-color="#0e1014" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#090a0c" stop-opacity=".015"/>
+    </linearGradient>
+  </defs>${wheels.join('')}</g>`;
   return clipToFenders(mount, c, id, faces);
 }
 
@@ -406,7 +379,7 @@ export function renderStudio(
     // cover those with the new wheels. When lowered, move only the painted
     // body and trim over the stationary wheels and floor.
     const shift = drop && (c.stance === 'drop2' || c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
-    const mounted = (drop ? photos : '') + renderStaggeredRims(c, pack, prefix);
+    const mounted = (drop ? photos : '') + renderMountedRims(c, pack, prefix);
     let ground = '';
     if (drop && shift) {
       const framed = c.stance === 'frame';

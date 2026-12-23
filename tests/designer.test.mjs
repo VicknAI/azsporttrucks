@@ -1812,6 +1812,20 @@ test('Chevrolet Connect & Cruise recommendations use only the selected vendor pa
   }
 });
 
+function wheelWebp(path) {
+  const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  return `data:image/webp;base64,${bytes.toString('base64')}`;
+}
+
+function assertMountedRims(svg, folder, obs, view) {
+  const angle = view === 'side' ? 'side' : obs && view === 'rear-quarter' ? 'left' : 'right';
+  const photos = [...svg.matchAll(/href="\/designer\/wheels\/([^"]+\.webp)"/g)];
+  assert.deepEqual(photos.map((match) => match[1]), view === 'front' ? []
+    : [`${folder}/${angle}-front.webp`, `${folder}/${angle}-rear.webp`]);
+}
+
 test('OBS and later Blazers keep supported paint and roof options in shares and four offline views', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const additions = vehicles.filter((v) => v.model === 'OBS' || (v.model === 'K5' && v.year >= 1976));
@@ -1843,7 +1857,9 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
         assert.notEqual(svg, renderSvg({ ...build, secondaryColor: '#143550' }, view));
         if (hardtop) assert.notEqual(svg, renderSvg({ ...build, roof: 'Body-color top' }, view));
         assert.equal(svg.includes('/roof-mask.png'), hardtop || vehicle.model === 'OBS');
+        if (vehicle.model === 'OBS') assertMountedRims(svg, 'obs-stock-v1', true, view);
         const offline = await embedArtwork(svg, async (path) => {
+          if (vehicle.model === 'OBS' && path.startsWith('/designer/wheels/obs-stock-v1/')) return wheelWebp(path);
           assert.ok(path.startsWith(root + '/'));
           const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
           assert.equal(bytes.readUInt32BE(16), 768);
@@ -1857,8 +1873,40 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
   assert.equal(roots.size, 20);
 });
 
+test('staggered wheel diameters follow wheelbase and perspective at both axles', () => {
+  const trucks = vehicles.filter((v) => availableWheelIds(v, defaultConfiguration(v)).includes('uc143-20'));
+  assert.equal(trucks.length, 8);
+  for (const truck of trucks) {
+    const base = defaultConfiguration(truck);
+    const side = truck.views.side.studio.rimMount.hubs;
+    const wheelbase = Math.abs(side[1][0] - side[0][0]);
+    for (const { id, diameter } of staggeredWheelSets) {
+      if (!availableWheelIds(truck, base).includes(id)) continue;
+      for (const view of ['side', 'front-quarter', 'rear-quarter']) {
+        const svg = renderSvg({ ...base, wheelId: id }, view);
+        const layer = svg.split('data-layer="staggered-rims"')[1];
+        const mounts = [...layer.matchAll(/translate\(([^ ]+) ([^)]+)\) rotate\([^)]+\) scale\(([^ ]+) ([^)]+)\)/g)];
+        assert.equal(mounts.length, 2);
+        for (const [index, match] of mounts.entries()) {
+          const [x, y, width, height] = match.slice(1).map(Number);
+          const [cx, cy, , ry] = truck.views[view].studio.rimMount.hubs[index];
+          assert.deepEqual([x, y], [cx, cy]);
+          if (view === 'side') assert.equal(width, height);
+          const localWheelbase = wheelbase * ry / side[index][3];
+          const inches = 2 * height / 1.06 * 117.5 / localWheelbase - 1;
+          assert.ok(Math.abs(inches - diameter) < 0.01, `${truck.label} ${id} ${view} axle ${index}`);
+        }
+      }
+    }
+  }
+});
+
 test('staggered wheels stay with the correct OBS and square-body C10 builds', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
+  const packs = {
+    vn215: 'vn215-torq-thrust-v1', u111: 'u111-rambler-v1', u121: 'u121-rambler-v1',
+    uc144: 'uc144-obs-v1', uc143: 'uc143-scottsdale-v1',
+  };
   const expected = {
     'vn215-20': '20×8 front / 20×10 rear', 'vn215-22': '22×9 front / 22×11 rear',
     'u111-18': '18×8 front / 18×9.5 rear', 'u111-20': '20×8 front / 20×9.5 rear',
@@ -1895,6 +1943,7 @@ test('staggered wheels stay with the correct OBS and square-body C10 builds', as
           const svg = renderSvg(c, view);
           const stock = renderSvg({ ...c, wheelId: 'street-temp' }, view);
           assert.equal(svg === stock, view === 'front');
+          assertMountedRims(svg, packs[style.id], obs, view);
           if (view !== 'front') {
             assert.ok(svg.includes(`data-wheel="${wheelId}"`));
             if (squarebody) assert.ok(svg.includes('-stock-rally-v1/') && svg.includes('-arches'));
@@ -1902,9 +1951,11 @@ test('staggered wheels stay with the correct OBS and square-body C10 builds', as
           }
           assert.ok(!svg.includes('https://azproperformance.com'));
           const offline = await embedArtwork(svg, async (path) => {
+            if (path.endsWith('.webp')) return wheelWebp(path);
             const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
             return `data:image/png;base64,${bytes.toString('base64')}`;
           });
+          assert.equal((offline.match(/data:image\/webp;base64,/g) ?? []).length, view === 'front' ? 0 : 2);
           assert.ok(!offline.includes('/designer/'));
         }
       }
@@ -1938,12 +1989,14 @@ test('OBS shares C10 ride heights and uses rocker-only two-tone at every angle',
         assert.equal(svg.includes('/rocker-mask.png'), paintMode === 'Two-tone');
         assert.ok(svg.includes('/roof-mask.png'));
         assert.equal(svg.includes('data-drop='), stance !== 'stock');
+        assertMountedRims(svg, 'obs-stock-v1', true, view);
         if (stance !== 'stock') {
           assert.ok(svg.includes(`data-drop="${drop[stance]}" transform="translate(0 ${drop[stance]})"`));
           assert.ok(svg.indexOf('/studio.png') < svg.indexOf('data-drop='));
           assert.ok(svg.indexOf('data-drop=') < svg.indexOf('data-layer="paint-mask"'));
         }
         const offline = await embedArtwork(svg, async (path) => {
+          if (path.startsWith('/designer/wheels/obs-stock-v1/')) return wheelWebp(path);
           assert.ok(path.startsWith(pack.root + '/'));
           const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
           return `data:image/png;base64,${bytes.toString('base64')}`;

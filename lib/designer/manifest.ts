@@ -47,26 +47,31 @@ export const coysC70 = {
 // diameter, front width and rear width in inches, as listed by the vendor.
 export const staggeredWheelStyles = [
   {
+    photoPack: 'vn215-torq-thrust-v1',
     id: 'vn215', label: 'VN215 Torq Thrust II', brand: 'American Racing',
     url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/american-racing-vn215-torq-thrust-set-88-98-obs-staggered-18-22',
     sizes: [[20, 8, 10], [22, 9, 11]],
   },
   {
+    photoPack: 'u111-rambler-v1',
     id: 'u111', label: 'U111 Rambler Gunmetal', brand: 'US Mag',
     url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-u111-rambler-gunmetal-set-88-98-obs-staggered-18-22',
     sizes: [[18, 8, 9.5], [20, 8, 9.5], [22, 9, 11]],
   },
   {
+    photoPack: 'u121-rambler-v1',
     id: 'u121', label: 'U121 Rambler Black', brand: 'US Mag',
     url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-u121-rambler-black-set-88-98-obs-staggered-18-22',
     sizes: [[20, 8, 9.5], [22, 9, 11]],
   },
   {
+    photoPack: 'uc144-obs-v1',
     id: 'uc144', label: 'UC144 OBS Polished', brand: 'US Mag',
     url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-uc144-obs-polished-set-88-98-obs-staggered-20-22',
     sizes: [[20, 8, 10], [22, 9, 10.5]],
   },
   {
+    photoPack: 'uc143-scottsdale-v1',
     id: 'uc143', label: 'UC143 Scottsdale Silver', brand: 'US Mag',
     url: 'https://azproperformance.com/collections/1-piece-wheels-obs/products/us-mag-uc143-scottsdale-silver-set-88-98-obs-staggered-20-22',
     c10Url: 'https://azproperformance.com/products/us-mag-uc143-scottsdale-silver-set-63-87-c10-staggered-20-22',
@@ -896,6 +901,7 @@ const squarebodyC10Groups: Vehicle[] = [
 ].map((source) => {
   const years = source.yearEnd ? `${source.year}-${source.yearEnd}` : String(source.year);
   const family = `chevrolet-c10-${years}`;
+  const rims = c10Rims[source.year < 1981 ? 'early' : 'late'];
   const referencePaint: NonNullable<Vehicle['referencePaint']> = source.referencePaint
     ? { ...source.referencePaint }
     : {
@@ -918,7 +924,7 @@ const squarebodyC10Groups: Vehicle[] = [
       anchors: source.views[view].anchors.map((anchor) => ({ ...anchor })),
       studio: {
         root: `/designer/studio/${family}-color-v1/${view}`,
-        rimMount: c10Rims[source.year < 1981 ? 'early' : 'late'][view],
+        rimMount: { ...rims[view], profileHubs: rims.side.hubs },
         paintScene: true,
         width: 768,
         height: 512,
@@ -1705,7 +1711,7 @@ for (const [model, year, yearEnd, color, secondaryColor, label] of [
             .filter(({ id }) => id !== 'stock')
             .map(({ id }) => [id, `${root}/${view}`])),
           bodyDrop: obsDrop[view],
-          rimMount: { hubs: obsRims[view] },
+          rimMount: { hubs: obsRims[view], profileHubs: obsRims.side, stockPhoto: 'obs-stock-v1' },
         } : {}),
         roofMask: hardtop ? 'rear-hardtop' : pickup ? 'cab-roof' : 'none',
         width: 768, height: 512, viewport: [0, 0, 768, 512],

@@ -340,6 +340,35 @@ test('COYS quotes retain every C10 and K5 year, height and roof in private previ
     } finally { await h.close(); }
   }
 });
+test('C10 and OBS quote reviews keep each wheel and its rear perspective at full drop', async () => {
+  for (const [vehicleId, wheelId, folder, rearAngle] of [
+    ['Chevrolet-C10-1973-1974', 'uc143-20', 'uc143-scottsdale-v1', 'right'],
+    ['Chevrolet-OBS-1988-2002', 'uc143-22', 'uc143-scottsdale-v1', 'left'],
+    ['Chevrolet-OBS-1988-2002', 'uc144-20', 'uc144-obs-v1', 'left'],
+    ['Chevrolet-OBS-1988-2002', 'vn215-20', 'vn215-torq-thrust-v1', 'left'],
+    ['Chevrolet-OBS-1988-2002', 'u111-18', 'u111-rambler-v1', 'left'],
+    ['Chevrolet-OBS-1988-2002', 'u121-22', 'u121-rambler-v1', 'left'],
+    ['Chevrolet-OBS-1988-2002', 'street-temp', 'obs-stock-v1', 'left'],
+  ]) {
+    const h = harness();
+    try {
+      const configuration = { vehicleId, wheelId, stance: 'frame', view: 'rear-quarter' };
+      const response = await h.request(post(payload({ configuration: JSON.stringify(configuration) })));
+      assert.equal(response.status, 201);
+      await h.settle();
+      const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
+      assert.equal(JSON.parse(row.configuration_json).wheelId, wheelId);
+      const review = await h.request(new Request(await privateLink(h.env, row.id)));
+      assert.equal(review.status, 200);
+      const html = await review.text();
+      const photos = [...html.matchAll(/\/designer\/wheels\/([^"]+\.webp)"/g)];
+      assert.deepEqual(photos.map((match) => match[1]), [
+        'side-front.webp', 'side-rear.webp', 'right-front.webp', 'right-rear.webp',
+        `${rearAngle}-front.webp`, `${rearAngle}-rear.webp`,
+      ].map((name) => `${folder}/${name}`));
+    } finally { await h.close(); }
+  }
+});
 test('3100 quote reviews keep both Torq Thrust II sizes and COYS at each ride height', async () => {
   for (const [wheelId, label] of [
     ['torq-thrust-18', 'American Racing Torq Thrust II · 18″'],
