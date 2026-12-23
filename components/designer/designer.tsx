@@ -6,7 +6,8 @@ import {
   type SyntheticEvent,
   type ReactNode,
 } from 'react';
-import { Download, Share2, RotateCcw, Save, ArrowDown, ArrowUpRight } from 'lucide-react';
+import Image from 'next/image';
+import { Download, Share2, RotateCcw, Save, ArrowDown, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { NativeSelect } from '@/components/ui/native-select';
 import {
   Accordion,
@@ -170,6 +171,8 @@ function trackQuote(
 
 export function Designer({ children }: { children?: ReactNode }) {
   const [config, setConfig] = useState<Configuration>(defaultConfiguration());
+  // The Cybertruck is a temporary preview. Keep the real build intact for drafts and quotes.
+  const [cybertruck, setCybertruck] = useState<'loading' | 'ready' | null>(null);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState('');
   const [readyDownload, setReadyDownload] = useState<{
@@ -425,17 +428,88 @@ export function Designer({ children }: { children?: ReactNode }) {
       setBusy(false);
     }
   }
+  const heading = (
+    <div className="design-heading">
+      <div>
+        <p className="eyebrow">CLASSIC TRUCK COLOR VISUALIZER</p>
+        <h1>
+          DESIGN YOUR <em>BUILD.</em>
+        </h1>
+      </div>
+      <p>Old-school soul. Your direction.</p>
+    </div>
+  );
+  const controlsHeading = (
+    <div className="controls-heading">
+      <h2>MAKE IT YOURS</h2>
+      <span>Selections stay with your build</span>
+    </div>
+  );
+  const manufacturerChoice = (
+    <Choice
+      label="Manufacturer"
+      value={cybertruck ? 'Tesla' : vehicle.manufacturer}
+      options={[...manufacturers, 'Tesla']}
+      onChange={(value) => {
+        setCybertruck(value === 'Tesla' ? 'loading' : null);
+        if (value !== 'Tesla' && value !== vehicle.manufacturer) {
+          changeVehicle(vehicles.find((v) => v.manufacturer === value)!.id);
+        }
+      }}
+    />
+  );
+
+  if (cybertruck) {
+    return (
+      <main id="main" className="designer" data-cybertruck={cybertruck}>
+        {heading}
+        <div className="designer-grid">
+          <section className="design-stage" aria-label="Vehicle preview">
+            <div className="render-dock">
+              <div className="render-heading">
+                <h2>Tesla Cybertruck</h2>
+              </div>
+              <div className="truck-render cybertruck-render" aria-live="polite">
+                <Image
+                  src="/designer/cybertruck.webp"
+                  alt="GTFO"
+                  width={1942}
+                  height={809}
+                  unoptimized
+                  onLoad={() => setCybertruck('ready')}
+                />
+              </div>
+            </div>
+          </section>
+          <aside className="design-controls" aria-label="Build configuration">
+            {controlsHeading}
+            <Accordion defaultValue={['vehicle']} multiple>
+              <Category id="vehicle" title="01 / Vehicle">
+                {manufacturerChoice}
+                <div className="design-field">
+                  <label htmlFor="cybertruck-model">Model</label>
+                  <NativeSelect id="cybertruck-model">
+                    <option>Cybertruck</option>
+                  </NativeSelect>
+                </div>
+                <button
+                  type="button"
+                  className="design-button primary"
+                  onClick={() => setCybertruck(null)}
+                >
+                  <ArrowLeft size={16} aria-hidden /> Back to my build
+                </button>
+              </Category>
+            </Accordion>
+          </aside>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main id="main" className="designer">
-      <div className="design-heading">
-        <div>
-          <p className="eyebrow">CLASSIC TRUCK COLOR VISUALIZER</p>
-          <h1>
-            DESIGN YOUR <em>BUILD.</em>
-          </h1>
-        </div>
-        <p>Old-school soul. Your direction.</p>
-      </div>
+      {heading}
       <div className="designer-grid">
         <section className="design-stage" aria-label="Vehicle preview">
           <div className="render-dock">
@@ -559,22 +633,10 @@ export function Designer({ children }: { children?: ReactNode }) {
           )}
         </section>
         <aside className="design-controls" aria-label="Build configuration">
-          <div className="controls-heading">
-            <h2>MAKE IT YOURS</h2>
-            <span>Selections stay with your build</span>
-          </div>
+          {controlsHeading}
           <Accordion defaultValue={['vehicle']} multiple>
             <Category id="vehicle" title="01 / Vehicle">
-              <Choice
-                label="Manufacturer"
-                value={vehicle.manufacturer}
-                options={[...manufacturers]}
-                onChange={(value) =>
-                  changeVehicle(
-                    vehicles.find((v) => v.manufacturer === value)!.id,
-                  )
-                }
-              />
+              {manufacturerChoice}
               <Choice
                 label="Model"
                 value={vehicle.model}

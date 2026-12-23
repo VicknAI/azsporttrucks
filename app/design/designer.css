@@ -74,6 +74,79 @@
   width: 100%;
   height: 100%;
 }
+.cybertruck-render {
+  background: #000;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cybertruck-render img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.designer[data-cybertruck] {
+  padding-bottom: 40px;
+}
+/* A single signal dropout, timed to start when the lettering is loaded. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-cybertruck='ready']::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    background: repeating-linear-gradient(#0007 0 1px, transparent 1px 4px);
+    opacity: 0;
+    animation: cybertruck-blink 700ms step-end;
+  }
+  [data-cybertruck='ready'] :is(h1, h2) {
+    animation: cybertruck-offset 540ms step-end;
+  }
+  [data-cybertruck='ready'] .cybertruck-render::before,
+  [data-cybertruck='ready'] .cybertruck-render::after {
+    --tint: #ff153e;
+    --shift: -4%;
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(var(--tint), var(--tint)), #000 url('/designer/cybertruck.webp') center / contain no-repeat;
+    background-blend-mode: multiply, normal;
+    mix-blend-mode: screen;
+    opacity: 0;
+    animation: cybertruck-tear 630ms step-end;
+  }
+  [data-cybertruck='ready'] .cybertruck-render::after {
+    --tint: #00e8ff;
+    --shift: 4%;
+    animation-delay: 35ms;
+  }
+  @keyframes cybertruck-blink {
+    0% { opacity: .75; }
+    17% { opacity: 1; background-color: #050608f5; }
+    29% { opacity: .9; background-color: transparent; }
+    45% { opacity: .25; }
+    65% { opacity: .55; }
+    85% { opacity: .15; }
+  }
+  @keyframes cybertruck-offset {
+    0%, 42% { text-shadow: -4px 1px #00e8ff, 5px -1px #ff153e; }
+    14%, 57% { text-shadow: 2px 0 #00e8ff, -2px 0 #ff153e; }
+    70% { text-shadow: none; }
+    86% { text-shadow: -2px 0 #ff153e; }
+  }
+  @keyframes cybertruck-tear {
+    0% { opacity: .9; transform: translateX(var(--shift)); clip-path: inset(19% 0 59%); }
+    10% { clip-path: inset(58% 0 29%); }
+    24% { clip-path: inset(39% 0 33%); transform: translateX(calc(var(--shift) * -1.6)); }
+    42% { clip-path: inset(67% 0 26%); }
+    54% { clip-path: inset(0); transform: translateX(calc(var(--shift) * .3)); }
+    67% { opacity: 0; }
+    80% { opacity: .85; transform: translateX(var(--shift)); clip-path: inset(35% 0 54%); }
+    91% { clip-path: inset(55% 0 42%); }
+  }
+}
 .view-buttons {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
