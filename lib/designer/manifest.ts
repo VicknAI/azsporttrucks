@@ -1401,8 +1401,8 @@ const c10QuarterTargets = {
     'rear-quarter': [[704, 282.5, 20.2, 46.6, 1.5], [484, 304, 28.2, 57.8, 1.5]],
   },
 } as const;
-const cleanC10Wheels = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972')!
-  .views['front-quarter'].studio!.wheelScenes!;
+const c10RimDonor = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972')!;
+const cleanC10Wheels = c10RimDonor.views['front-quarter'].studio!.wheelScenes!;
 for (const truck of squarebodyC10Groups) {
   for (const view of ['front-quarter', 'rear-quarter'] as const) {
     const pack = truck.views[view].studio!;
@@ -1533,6 +1533,52 @@ const advanceDesignDrop = {
   },
 };
 
+// Hub centers, radii and angles in the 768 × 512 studio scenes, left to right.
+type WheelView = Exclude<View, 'front'>;
+type PhotoPosition = readonly [cx: number, cy: number, rx: number, ry: number, tilt: number];
+type PhotoPositions = Record<WheelView, readonly [PhotoPosition, PhotoPosition]>;
+
+// The 3100 keeps the same tire footprints at every height. Both cameras
+// show the front axle on the left, with the rear camera facing the other way.
+const advanceDesignHubs = {
+  side: [[142.5, 364.25, 53, 54, 0], [597.5, 364, 53, 54, 0]],
+  'front-quarter': [[403.75, 376.5, 37, 63, 2.5], [673, 339, 21.5, 48.5, 2]],
+  'rear-quarter': [[90.5, 335, 23.5, 49, -3.5], [365, 365.5, 35, 62, -3]],
+} satisfies PhotoPositions;
+
+function advanceDesignWheels(view: View): StudioPack['wheelPhotos'] {
+  const wheelIds = ['torq-thrust-18', 'torq-thrust-20', coysC70.id];
+  const mount = (id: string, stance: typeof pickupStanceOptions[number]['id']): WheelPhotoMount => {
+    if (view === 'front') return { faces: [] };
+    const body = advanceDesignDrop[view];
+    const side = view === 'side';
+    const chrome = id === coysC70.id;
+    // The stock front fenders wrap over the left edges of the tires. Trace
+    // the visible lips here without changing the original moving body.
+    const openings = view === 'front-quarter'
+      ? 'M355 394 Q366 389 372.75 370 C379.5 352 384.5 333 393.5 317 Q404 296 419 296 H469 V470 H355 Z M645 360 Q655.5 359 656.25 338 Q656.25 313 664.5 293 Q672 274 683 274 H706 V440 H645 Z'
+      : `${body.edge} V512 H0Z`;
+    // The two Torq Thrust sizes share a crop so the change in sidewall
+    // height comes from the C10 photos without resizing the tire itself.
+    const donor = c10RimDonor.views[side ? 'side' : 'front-quarter'].studio!.wheelScenes!;
+    return {
+      faces: advanceDesignHubs[view].map((hub, i) => {
+        const face = side ? 'side' : i === 0 ? 'front' : 'rear';
+        const file = chrome ? `${c70Root}/${face}.webp` : donor[id].stock;
+        return [file, ...hub] as const;
+      }),
+      source: chrome ? undefined : side ? [141.25, 310.75, 46.5, 47.75] : [405.3, 323.5, 32.7, 58.8],
+      mirror: view === 'rear-quarter',
+      // At lower heights the moving body already covers the tops of the tires.
+      openings: stance === 'stock' ? openings : undefined,
+      drop: stance === 'stock' ? 0 : body[stance],
+    };
+  };
+  return Object.fromEntries(wheelIds.map((id) => [
+    id, Object.fromEntries(pickupStanceOptions.map((s) => [s.id, mount(id, s.id)])),
+  ]));
+}
+
 // One representative Advance Design body, including 1955 First Series.
 vehicles.push({
   id: 'Chevrolet-3100-1947-1955',
@@ -1565,6 +1611,7 @@ vehicles.push({
         stance, `/designer/studio/chevrolet-3100-v1/${view}`,
       ])),
       bodyDrop: advanceDesignDrop[view],
+      wheelPhotos: advanceDesignWheels(view),
       // Follow the cab beltline, keeping the hood in the primary paint.
       upperCab: {
         side: 'M246 193 L259 209 L447 206 V60 H246 Z',
@@ -1669,11 +1716,7 @@ for (const [model, year, yearEnd, color, secondaryColor, label] of [
   });
 }
 
-// COYS photo positions measured in the 768 × 512 source scenes. Pairs run
-// left to right in each frame. The tire's contact patch stays in the photo.
-type WheelView = Exclude<View, 'front'>;
-type PhotoPosition = readonly [cx: number, cy: number, rx: number, ry: number, tilt: number];
-type PhotoPositions = Record<WheelView, readonly [PhotoPosition, PhotoPosition]>;
+// COYS photos sit inside the original tire shoulders and contact patches.
 const c70C10 = {
   1969: {
     side: [[142.75, 311, 49.5, 49.5, 0], [581.5, 311, 49, 49.5, 0]],
@@ -1984,6 +2027,7 @@ export function normalize(input: unknown): Configuration {
 export function summary(c: Configuration): Record<string, string> {
   const v = vehicles.find((v) => v.id === c.vehicleId)!;
   const upperCab = v.model === '3100' && c.paintMode === 'Two-tone';
+  const sizedWheel = sizedWheelOptions.find((wheel) => c.wheelId.startsWith(`${wheel.id}-`));
   const staggeredSet = staggeredWheelSets.find((set) => set.id === c.wheelId);
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === c.wheelId);
   return {
@@ -2005,13 +2049,13 @@ export function summary(c: Configuration): Record<string, string> {
       ? 'American Racing Baja - Black'
       : c.wheelId === 'baja-polished'
       ? 'American Racing Baja · Polished'
-      : v.views.side.studio?.wheelScenes && sizedWheelOptions.some((wheel) => c.wheelId.startsWith(`${wheel.id}-`))
-      ? `${sizedWheelOptions.find((wheel) => c.wheelId.startsWith(`${wheel.id}-`))!.summary} · ${c.wheelId.endsWith('20') ? '20' : '18'}″`
+      : sizedWheel ? `${sizedWheel.summary} · ${c.wheelId.endsWith('20') ? '20' : '18'}″`
       : v.model === 'K5' && c.stance !== 'stock' ? 'Street wheels'
-      : v.model === 'OBS' || v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
+      : v.model === 'OBS' || v.model === '3100' || v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
     Tires: c.wheelId === coysC70.id
       ? v.model === 'K5' && c.stance === 'stock' ? 'Pictured tires with a thin white stripe · size to be confirmed'
       : 'Low-profile street tires with a thin white stripe · size to be confirmed'
+      : v.model === '3100' && c.wheelId.startsWith('torq-thrust-') ? 'Street tires · size and clearance to be confirmed'
       : staggeredSet ? 'Low-profile street tires · confirm size and clearance' : titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
     [v.roofOptions.length && v.model !== 'K5' ? 'Rear hardtop' : 'K5 roof']: v.roofOptions.length ? c.roof : 'Not applicable',
     ...(v.model === 'K5' ? { Interior: v.interiorDescription ?? 'Black dash and roll bar; gray/black patterned seat centers with light outer upholstery' } : {}),

@@ -2,6 +2,8 @@ import { staggeredWheelSets, stances, type Configuration, type View } from './ma
 
 export type WheelPhotoMount = {
   faces: readonly (readonly [file: string, cx: number, cy: number, rx: number, ry: number, tilt: number])[];
+  /** Sample the same clean rim from a full studio scene for both axles. */
+  source?: readonly [cx: number, cy: number, rx: number, ry: number];
   /** The arch stencil can be traced at stock height or at full drop. */
   openings?: string;
   liner?: string;
@@ -206,12 +208,17 @@ function renderWheelPhotos(c: Configuration, pack: StudioPack, prefix: string) {
   const arches = mount.openings
     ? `<clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 ${mount.offset ?? 0})"/></clipPath>` : '';
   const liner = mount.liner ? `<path fill="#111213" d="${mount.liner}"/>` : '';
+  // Full-scene donors are mapped into the same unit circle as isolated photos.
+  const [sx, sy, sw, sh] = mount.source ?? [0, 0, 1, 1];
+  const bounds = mount.source
+    ? `x="${-sx / sw}" y="${-sy / sh}" width="${pack.width / sw}" height="${pack.height / sh}"`
+    : 'x="-1" y="-1" width="2" height="2"';
   // Work in a unit circle for each face. The dark shoulder hides the white
   // lettering on the original sidewall, leaving the tread and contact patch intact.
   const faces = mount.faces.map(([file, x, y, rx, ry, tilt]) =>
     `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${mount.mirror ? -rx : rx} ${ry})">
       <ellipse rx="1.09" ry="1.065" fill="#161619"/>
-      <image href="${file}" x="-1" y="-1" width="2" height="2" preserveAspectRatio="none" clip-path="url(#${id}-face)"/>
+      <image href="${file}" ${bounds} preserveAspectRatio="none" clip-path="url(#${id}-face)"/>
       <ellipse rx="1.09" ry="1.065" fill="url(#${id}-shade)"/>
     </g>`).join('');
   return `<defs>
@@ -299,12 +306,13 @@ export function renderStudio(
     const lowered = pack.loweredWheels;
     const offset = lowered?.offsets[c.stance];
     const fixedTires = lowered && offset !== undefined;
+    const drop = pack.bodyDrop;
     // Lowered 1973–75 Blazers restore their tires over the painted scene.
     // Mount photos on that final tire layer, inside its moving fender clip.
     const photos = renderWheelPhotos(c, pack, prefix);
     const sceneDetails = renderCabSource(pack, prefix, cabOffset)
       + (shadow ? `<path data-layer="wheel-well-shadow" fill="#111213" d="${shadow}"/>` : '')
-      + (fixedTires ? '' : photos);
+      + (fixedTires || drop ? '' : photos);
     const faces = wheelScene && wheelScene !== tireScene && (fixedTires ? lowered.faces : pack.wheelFaces);
     const scene = wheelScene && !faces ? wheelScene : (tireScene ?? `${root}/studio.png`);
     const rims = faces
@@ -394,11 +402,11 @@ export function renderStudio(
       }
       return clipped ? `<g clip-path="url(#${prefix}-${name}-mask)">${layer}</g>` : layer;
     };
-    // Keep the floor and wheels at their original coordinates. Move the
-    // painted body and its trim together, clipped at the wheel openings.
-    const drop = pack.bodyDrop;
+    // The 3100 paint mask includes the stock cap emblems. At stock height
+    // cover those with the new wheels. When lowered, move only the painted
+    // body and trim over the stationary wheels and floor.
     const shift = drop && (c.stance === 'drop2' || c.stance === 'drop4' || c.stance === 'frame') ? drop[c.stance] : 0;
-    const mounted = renderStaggeredRims(c, pack, prefix);
+    const mounted = (drop ? photos : '') + renderStaggeredRims(c, pack, prefix);
     let ground = '';
     if (drop && shift) {
       const framed = c.stance === 'frame';

@@ -112,7 +112,7 @@ test('all C10 and F-100 wheel sizes survive sharing and preserve aligned paint a
       assert.ok(!embedded.includes('/designer/'));
     }
   }
-  for (const other of vehicles.filter((v) => v.model !== 'C10' && v.model !== 'F-100')) {
+  for (const other of vehicles.filter((v) => !['C10', 'F-100', '3100'].includes(v.model))) {
     assert.equal(normalize({ vehicleId: other.id, wheelId: 'torq-thrust-20' }).wheelId, 'street-temp');
     assert.ok(!availableWheelIds(other, normalize({ vehicleId: other.id })).includes('torq-thrust-20'));
   }
@@ -1306,9 +1306,9 @@ test('1969–1970 K10 keeps its original tires, body and paint edges across whee
   }
 });
 
-test('COYS C-70 stays on every C10 and K5 through sharing, quotes and export', async () => {
-  const supported = vehicles.filter((v) => v.model === 'C10' || v.model === 'K5');
-  assert.equal(supported.length, 20);
+test('COYS C-70 stays on every C10, K5 and 3100 through sharing, quotes and export', async () => {
+  const supported = vehicles.filter((v) => ['C10', 'K5', '3100'].includes(v.model));
+  assert.equal(supported.length, 21);
   const files = new Set();
   let combinations = 0;
   for (const vehicle of vehicles) {
@@ -1334,7 +1334,7 @@ test('COYS C-70 stays on every C10 and K5 through sharing, quotes and export', a
           continue;
         }
         const names = [...svg.matchAll(/href="[^"]*\/coys-c70-xl-v1\/(\w+)\.webp"/g)].map((m) => m[1]);
-        const mirrored = vehicle.model === 'K5' && vehicle.year >= 1976 && view === 'rear-quarter';
+        const mirrored = view === 'rear-quarter' && (vehicle.model === '3100' || (vehicle.model === 'K5' && vehicle.year >= 1976));
         assert.deepEqual(names, view === 'side' ? ['side', 'side']
           : view === 'front-quarter' || mirrored ? ['front', 'rear'] : ['rear', 'front']);
         assert.equal((svg.match(/rotate\([^)]+\) scale\(-/g) ?? []).length, mirrored ? 2 : 0);
@@ -1342,7 +1342,10 @@ test('COYS C-70 stays on every C10 and K5 through sharing, quotes and export', a
         const paint = svg.indexOf('data-layer="paint-mask"');
         assert.ok(photos >= 0 && paint >= 0);
         const grounded = vehicle.model === 'K5' && vehicle.year >= 1973 && vehicle.year <= 1975 && stance !== 'stock';
-        if (grounded) {
+        if (vehicle.model === '3100') {
+          assert.equal(photos > paint, stance === 'stock');
+          assert.equal(svg.includes('clip-path="url(#truck-photos-arches)"'), stance === 'stock');
+        } else if (grounded) {
           assert.ok(paint < svg.indexOf('data-layer="grounded-wheels"'));
           assert.ok(svg.indexOf('clip-path="url(#truck-openings)"') > paint);
           assert.ok(photos > svg.indexOf('clip-path="url(#truck-openings)"'));
@@ -1362,7 +1365,7 @@ test('COYS C-70 stays on every C10 and K5 through sharing, quotes and export', a
       }
     }
   }
-  assert.equal(combinations, 134);
+  assert.equal(combinations, 138);
   assert.equal(files.size, 3);
   const partial = structuredClone(supported.find((v) => v.model === 'K5' && v.year === 1973));
   delete partial.views['rear-quarter'].studio.wheelPhotos[coysC70.id].drop2;
@@ -1951,7 +1954,7 @@ test('OBS shares C10 ride heights and uses rocker-only two-tone at every angle',
   }
 });
 
-test('3100 four ride heights preserve solid and upper cab paint in shares and exports', async () => {
+test('3100 keeps stock, Torq Thrust II and COYS on fixed hubs across heights, paint, shares and exports', async () => {
   const { shareHash, readShare } = await import(pathToFileURL(join(temporary, 'storage.mjs')).href);
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const v = vehicles.find((vehicle) => vehicle.model === '3100');
@@ -1960,14 +1963,47 @@ test('3100 four ride heights preserve solid and upper cab paint in shares and ex
   assert.equal(base.paintMode, 'Two-tone');
   for (const stance of ['drop6', 'lift6'])
     assert.equal(normalize({ ...base, stance }).stance, 'stock');
-  for (const [stance, label] of [['stock', 'Stock'], ['drop2', '2″ lower'], ['drop4', '4″ lower'], ['frame', 'Laying frame']]) for (const paintMode of ['Solid', 'Two-tone']) {
-    const c = normalize({ ...base, stance, paintMode, contrastRoof: true, color: '#145bac', secondaryColor: '#ffae21' });
+  const wheels = {
+    'street-temp': 'Stock',
+    'torq-thrust-18': 'American Racing Torq Thrust II · 18″',
+    'torq-thrust-20': 'American Racing Torq Thrust II · 20″',
+    [coysC70.id]: coysC70.label,
+  };
+  assert.equal(base.wheelId, 'street-temp');
+  assert.equal(normalize({ ...base, wheelId: 'rocket-attack-20' }).wheelId, 'street-temp');
+  for (const [stance, label] of [['stock', 'Stock'], ['drop2', '2″ lower'], ['drop4', '4″ lower'], ['frame', 'Laying frame']])
+  for (const [wheelId, wheelLabel] of Object.entries(wheels))
+  for (const paintMode of ['Solid', 'Two-tone']) {
+    const c = normalize({ ...base, stance, wheelId, paintMode, contrastRoof: true, color: '#145bac', secondaryColor: '#ffae21' });
+    assert.deepEqual(availableWheelIds(v, c), Object.keys(wheels));
+    assert.equal(c.wheelId, wheelId);
+    assert.equal(summary(c).Wheels, wheelLabel);
     assert.deepEqual([c.stance, c.paintMode, c.contrastRoof], [stance, paintMode, false]);
     assert.equal(summary(c)['Ride height'], label);
     assert.equal(summary(c)['Two-tone pattern'], paintMode === 'Solid' ? 'Not applicable' : 'Upper cab');
     assert.deepEqual(readShare(shareHash(c)), c);
     for (const view of views) {
       const svg = renderSvg(c, view);
+      const replacement = wheelId !== 'street-temp' && view !== 'front';
+      const stockWheel = renderSvg({ ...c, wheelId: 'street-temp' }, view);
+      assert.equal(svg !== stockWheel, replacement);
+      assert.equal(svg.includes('data-layer="wheel-photos"'), replacement);
+      assert.ok(svg.includes(`data-layer="reference-artwork" href="/designer/studio/chevrolet-3100-v1/${view}/studio.png"`));
+      if (replacement) {
+        const at = svg.indexOf('data-layer="wheel-photos"');
+        if (stance === 'stock') assert.ok(at > svg.indexOf('data-layer="paint-mask"'));
+        else assert.ok(at < svg.indexOf('data-drop='));
+        const transforms = (s) => [...s.matchAll(/<g transform="(translate\([^)]+\) rotate\([^)]+\) scale\([^)]+\))"/g)].map((m) => m[1]);
+        const hubs = transforms(svg);
+        assert.equal(hubs.length, 2);
+        assert.deepEqual(hubs, transforms(renderSvg({ ...c, stance: 'stock' }, view)));
+        assert.equal(hubs.filter((t) => t.includes('scale(-')).length, view === 'rear-quarter' ? 2 : 0);
+        if (wheelId.startsWith('torq-thrust-')) {
+          const source = view === 'side' ? 'side' : 'front-quarter';
+          assert.ok(svg.includes(`/c10-1971-torq-v1/${wheelId.slice(-2)}/stock/${source}.png`));
+          assert.ok(!svg.includes('/coys-c70-'));
+        } else assert.ok(svg.includes('/coys-c70-xl-v1/'));
+      }
       assert.notEqual(svg, renderSvg({ ...c, color: '#ffffff' }, view));
       const drop = v.views[view].studio.bodyDrop;
       assert.ok(drop.frame > drop.drop4 && drop.drop4 === 2 * drop.drop2 && drop.drop2 > 0);
@@ -1984,8 +2020,9 @@ test('3100 four ride heights preserve solid and upper cab paint in shares and ex
       assert.equal(svg.includes('upper-cab-mask'), paintMode === 'Two-tone');
       assert.equal(svg === renderSvg({ ...c, secondaryColor: '#ffffff' }, view), paintMode === 'Solid');
       const embedded = await embedArtwork(svg, async (path) => {
-        assert.ok(path.includes('/chevrolet-3100-v1/' + view + '/'));
-        return 'data:image/png;base64,' + readFileSync(resolve('public' + path)).toString('base64');
+        assert.ok(path.includes('/chevrolet-3100-v1/' + view + '/') ||
+          (replacement && path.includes(wheelId === coysC70.id ? '/coys-c70-xl-v1/' : '/c10-1971-torq-v1/')));
+        return `data:image/${path.endsWith('.webp') ? 'webp' : 'png'};base64,` + readFileSync(resolve('public' + path)).toString('base64');
       });
       assert.ok(!embedded.includes('/designer/'));
     }

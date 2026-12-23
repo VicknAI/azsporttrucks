@@ -340,6 +340,41 @@ test('COYS quotes retain every C10 and K5 year, height and roof in private previ
     } finally { await h.close(); }
   }
 });
+test('3100 quote reviews keep both Torq Thrust II sizes and COYS at each ride height', async () => {
+  for (const [wheelId, label] of [
+    ['torq-thrust-18', 'American Racing Torq Thrust II · 18″'],
+    ['torq-thrust-20', 'American Racing Torq Thrust II · 20″'],
+    [coysC70.id, coysC70.label],
+  ])
+  for (const stance of ['stock', 'drop2', 'drop4', 'frame'])
+  for (const paintMode of ['Solid', 'Two-tone']) {
+    const h = harness();
+    try {
+      const configuration = {
+        vehicleId: 'Chevrolet-3100-1947-1955', wheelId, stance, view: 'rear-quarter',
+        paintMode, twoToneStyle: 'Upper cab', color: '#17594d', secondaryColor: '#fff5dc',
+      };
+      const response = await h.request(post(payload({ configuration: JSON.stringify(configuration) })));
+      assert.equal(response.status, 201);
+      await h.settle();
+      const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
+      const saved = JSON.parse(row.configuration_json);
+      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
+      assert.ok(h.sent[0].text.includes(label));
+      const review = await h.request(new Request(await privateLink(h.env, row.id)));
+      assert.equal(review.status, 200);
+      const html = await review.text();
+      assert.ok(html.includes(label));
+      assert.equal((html.match(/data-layer="wheel-photos"/g) ?? []).length, 3);
+      assert.equal(html.includes('upper-cab-mask'), paintMode === 'Two-tone');
+      assert.ok(html.includes(wheelId === coysC70.id ? '/coys-c70-xl-v1/' : `/c10-1971-torq-v1/${wheelId.slice(-2)}/stock/`));
+      for (const view of ['side', 'front-quarter', 'rear-quarter', 'front']) {
+        assert.ok(html.includes(`/chevrolet-3100-v1/${view}/studio.png`));
+        assert.equal(html.includes(`url(#quote-${view}-photos-face)`), view !== 'front');
+      }
+    } finally { await h.close(); }
+  }
+});
 test('paired C10 quotes accept old IDs and retain historical private reviews and notifications', async () => {
   for (const firstYear of [1969, 1971]) {
     const groupId = `Chevrolet-C10-${firstYear}-${firstYear + 1}`;

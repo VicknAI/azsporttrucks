@@ -503,7 +503,7 @@ export function Designer({ children }: { children?: ReactNode }) {
           </div>
           <p className="design-note">
             {vehicle.model === '3100'
-              ? 'Advance Design through 1955 First Series. Choose solid paint or a contrasting upper cab and compare four ride heights.'
+              ? 'Advance Design through 1955 First Series. Try a contrasting upper cab and compare stock, Torq Thrust II, and COYS wheels at four ride heights.'
               : vehicle.model === 'OBS'
               ? 'Regular cab, short box, Fleetside bed. Try contrasting rockers, change the cab roof color, and compare stock or staggered wheels at four ride heights.'
               : vehicle.model === 'K5' && vehicle.year >= 1976
@@ -811,7 +811,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                   />
                   <p className="design-note">
                     {vehicle.model === '3100'
-                      ? 'All four ride heights keep the stock cab, wheels, and tires. Laying frame shows the truck parked with the suspension fully lowered. Heights are illustrative.'
+                      ? 'All four ride heights keep your wheel choice. Laying frame shows the truck parked with the suspension fully lowered.'
                       : vehicle.model === 'K5'
                        ? loweredK5
                          ? config.stance === 'frame'
@@ -860,7 +860,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                   options={availableSets.filter((set) => set.style.id === selectedSet.style.id)}
                   onChange={(wheelId) => update({ wheelId })} />
               )}
-              {vehicle.views.side.studio?.wheelScenes && sizedWheel && (
+              {sizedWheel && (
                 <Choice label="Wheel size" value={config.wheelId}
                   options={[{ id: `${sizedWheel.id}-18`, label: '18″' }, { id: `${sizedWheel.id}-20`, label: '20″' }].filter((wheel) => availableWheels.includes(wheel.id))}
                   onChange={(wheelId) => update({ wheelId })} />
@@ -895,6 +895,8 @@ export function Designer({ children }: { children?: ReactNode }) {
                   ? `17″ Titan7 T-AK1 wheels in Satin Titanium with ${titan7Package.tire} tires. This package changes both wheels and tires in all four views.`
                   : titan7Packages.some((wheelPackage) => availableWheels.includes(wheelPackage.id))
                   ? 'Compare Stock, American Racing Baja, KMC Impact, or Titan7 T-AK1 with 37″ BFG Project or KR EVO 2.0 tires.'
+                  : vehicle.model === '3100'
+                  ? 'Choose stock wheels, American Racing Torq Thrust II in 18″ or 20″, or the 20″ chrome COYS C-70 XL Forged. Use a side or three-quarter view to compare the rims.'
                   : offersCoys && vehicle.model === 'K5' && !loweredK5
                   ? availableWheels.includes('baja-polished')
                     ? 'Compare stock wheels, Baja, KMC Impact, and the 20″ chrome COYS C-70 XL Forged at the pictured ride height.'
