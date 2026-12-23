@@ -342,6 +342,7 @@ test('paired C10 quotes accept old IDs and retain historical private reviews and
         assert.equal((html.match(/<figure>/g) || []).length, 4);
         for (const view of ['side', 'front-quarter', 'rear-quarter', 'front']) {
           assert.ok(html.includes(`/chevrolet-c10-${sourceYear}-stance-v1/frame/${view}/paint-mask.png`));
+          assert.ok(html.includes(`url(#quote-${view}-cab-edge)`));
           assert.ok(html.includes(`/chevrolet-c10-${sourceYear}-rocket-attack-v1/20/frame/${view}.png`));
         }
         if (inputId !== groupId) {

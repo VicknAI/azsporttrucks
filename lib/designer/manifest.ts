@@ -1420,19 +1420,43 @@ for (const truck of squarebodyC10Groups) {
   }
 }
 
-// Close the front fender return, door seams and A-pillar down to the
-// window sill. The front three-quarter packs have their own vertical offsets.
+// The 1969–72 C10s share the same cab. The door skin starts immediately
+// below the window seal, above the mirror mount. Keep the two pillars
+// separate at the sill and follow the top of the bed in the rear view.
+const c10Cab1969 = {
+  side: {
+    path: 'M241 187 L295 103 H434 V189.5 H403 L401 137 Q400 128 391 128 H324 L273 189.5 H262Z',
+    glass: 'M281 184 L317 138 L308 187Z',
+    offsets: { drop2: 8, drop4: 16, frame: 38 },
+  },
+  'front-quarter': {
+    path: 'M239 174 L282 86 H551 L572 182 H554 L539 121 Q537 115 531 115 H496 L478 180.5 L453 176 Q462 173 465 159 L479 112 H286 L251 174Z',
+    glass: 'M253 171 L291 114 H477 L464 161 Q461 171 453 173Z M480 178 L493 131 L493 178Z',
+    offsets: { drop2: 9, drop4: 18, frame: 46 },
+  },
+  'rear-quarter': {
+    path: 'M278 129 L296 42 H589 L626 153 L615 151 L585 78 L564 75 L574 146 L545 145 L435 128Z',
+    glass: 'M301 128 L313 82 Q315 75 325 75 L521 71 Q530 71 532 81 L539 136 L483 135 L435 127Z M563 75 L584 78 L612 150 L575 144Z',
+    offsets: { drop2: 10, drop4: 20, frame: 48 },
+  },
+  front: {
+    path: 'M205 144 L229 33 H532 L558 144 H539 Q546 141 542 126 L522 62 Q382 58 243 62 L220 130 Q217 141 225 144Z',
+    glass: 'M245 64 Q381 60 520 64 L541 134 Q542 141 534 141 H226 Q220 141 222 133Z',
+    offsets: { drop2: 9, drop4: 18, frame: 48 },
+  },
+};
+for (const truck of vehicles.filter((v) => v.model === 'C10' && (v.year === 1969 || v.year === 1971)))
+  for (const view of views) truck.views[view].studio!.cabBoundary = c10Cab1969[view];
+
+// Close the front fender return and door seams independently of the cab.
 vehicles.find((vehicle) => vehicle.id === 'Chevrolet-C10-1971-1972')!
-  .views['front-quarter'].studio!.paintRepairs = {
-    offsets: { stock: 0, drop2: 9, drop4: 18, frame: 46 },
-    paths: {
-      'center-band': [
-        'M315 228 Q322 229 329 227 L354 226 V239 H333 V297.8 L312 298 Z',
-        'M328 296 L363 295 V300 L328 301.5 Z',
-        'M329 227 L357 225 L456 222 L490 221 H735 V229 H329 Z',
-      ].join(' '),
-      cab: 'M461 171 H479 L477 180 L491 181 V186 H475 C469 186 467 179 451 177 Q458 176 461 171 Z',
-    },
+  .views['front-quarter'].studio!.centerBandRepair = {
+    offsets: c10Cab1969['front-quarter'].offsets,
+    path: [
+      'M315 228 Q322 229 329 227 L354 226 V239 H333 V297.8 L312 298 Z',
+      'M328 296 L363 295 V300 L328 301.5 Z',
+      'M329 227 L357 225 L456 222 L490 221 H735 V229 H329 Z',
+    ].join(' '),
   };
 
 // The early C10 scenes share the same slivers of studio floor inside the

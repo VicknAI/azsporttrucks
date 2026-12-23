@@ -1435,7 +1435,29 @@ test('1971–1972 C10 side center band follows the lower molding at every height
   }
 });
 
-test('1971–1972 C10 front-quarter paint repairs follow the body independently at every height', async () => {
+test('1969–1972 C10 contrast paint stops at the window sills at every ride height', () => {
+  const offsets = { side: [0, 8, 16, 38], 'front-quarter': [0, 9, 18, 46],
+    'rear-quarter': [0, 10, 20, 48], front: [0, 9, 18, 48] };
+  for (const years of ['1969-1970', '1971-1972']) {
+    const vehicleId = `Chevrolet-C10-${years}`;
+    for (const [i, stance] of ['stock', 'drop2', 'drop4', 'frame'].entries()) {
+      const c = normalize({ vehicleId, stance, contrastRoof: true, color: '#d34b20', roofColor: '#f1eee5' });
+      for (const view of views) {
+        const svg = renderSvg(c, view);
+        const edge = svg.match(/<clipPath id="truck-cab-edge">([\s\S]*?)<\/clipPath>/)?.[1];
+        assert.ok(edge?.includes(`transform="translate(0 ${offsets[view][i]})"`));
+        // Leave the door between the two pillars outside the contrast color.
+        if (view === 'front-quarter') assert.match(edge, /L572 182 H554 .* H496 L478 180\.5/);
+        if (view === 'side') assert.match(edge, /V189\.5 H403 .* H324 L273 189\.5/);
+        assert.match(svg, /<mask id="truck-cab-mask"[^>]*>\s*<g clip-path="url\(#truck-cab-edge\)"/);
+        assert.ok(!svg.includes('-cab-repair'));
+        assert.ok(!renderSvg({ ...c, contrastRoof: false }, view).includes('truck-cab-edge'));
+      }
+    }
+  }
+});
+
+test('1971–1972 C10 front-quarter center band follows the body independently of the contrasting cab', async () => {
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const vehicle = vehicles.find((v) => v.id === 'Chevrolet-C10-1971-1972');
   for (const [stance, offset] of Object.entries({ stock: 0, drop2: 9, drop4: 18, frame: 46 })) {
@@ -1445,12 +1467,13 @@ test('1971–1972 C10 front-quarter paint repairs follow the body independently 
         const c = normalize({ ...initial, wheelId, paintMode, contrastRoof });
         const svg = renderSvg(c, 'front-quarter');
         assert.equal(svg.includes('-center-band-repair'), paintMode === 'Two-tone');
-        assert.equal(svg.includes('-cab-repair'), contrastRoof);
+        assert.equal(svg.includes('-cab-edge'), contrastRoof);
         if (contrastRoof || paintMode === 'Two-tone') {
           assert.ok(svg.includes(`translate(0 ${offset})`));
           const embedded = await embedArtwork(svg, async () => 'data:image/png;base64,AAAA');
           assert.ok(!embedded.includes('/designer/'));
-          assert.ok(embedded.includes('-repair'));
+          assert.equal(embedded.includes('-center-band-repair'), paintMode === 'Two-tone');
+          assert.equal(embedded.includes('-cab-edge'), contrastRoof);
         }
         for (const view of ['front', 'side', 'rear-quarter'])
           assert.ok(!renderSvg(c, view).includes('-repair'));
