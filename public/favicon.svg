@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="6" fill="#080808"/><path d="M7 52h50v5H7z" fill="#e21e26"/><text x="32" y="44" fill="white" text-anchor="middle" font-family="Arial,sans-serif" font-size="32" font-weight="900" font-style="italic">AZ</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>AZ Sport Trucks</title>
+  <rect width="64" height="64" rx="12" fill="#101216"/>
+  <path fill="#fffaf1" d="m14 29 8-13q2-3.5 6-3.5h8q3 0 3 3V29Z"/>
+  <path fill="#18232b" d="m19 28 6-10.5q1-1.5 3-1.5h6q1 0 1 1v11Z"/>
+  <path fill="#516674" d="m19 28 6-10.5q1-1.5 3-1.5h2l-7 12Z"/>
+  <path fill="#b51120" d="M2 33q0-3 4-3l8-2h25v3l2-3h21l-1 3v13q0 1-1 1H4q-2 0-2-2Z"/>
+  <path fill="#ff2c30" d="M2 33q0-3 4-3l8-2h25v10H2zm39-5h21l-1 3v7H41Z"/>
+  <path fill="#ff8981" d="m4 30 10-2h25v1H15L4 32zm37-2h21l-.5 1H41Z"/>
+  <path fill="#fff" d="M2 33h4v4H2zm29-2h4v1.5h-4z"/>
+  <path fill="#dce5ea" d="M1 41h7v4H1zm54 0h8v4h-8z"/>
+  <g fill="#090a0d">
+    <circle cx="16" cy="44" r="8.75"/>
+    <circle cx="48" cy="44" r="8.75"/>
+  </g>
+  <g fill="#fafafa">
+    <circle cx="16" cy="44" r="5"/>
+    <circle cx="48" cy="44" r="5"/>
+  </g>
+  <g fill="#7b8593">
+    <circle cx="16" cy="44" r="2"/>
+    <circle cx="48" cy="44" r="2"/>
+  </g>
+</svg>
