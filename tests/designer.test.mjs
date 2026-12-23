@@ -515,9 +515,9 @@ test('K5 ride-height transitions offer only wheels with matching roof and stance
     assert.equal(summary(initial).Wheels, 'Stock');
     assert.equal(summary(initial).Tires, 'As pictured; size to be discussed');
     for (const roof of vehicle.roofOptions) {
-      assert.deepEqual(availableWheelIds(vehicle, { stance: 'stock', roof }), stockWheels);
+      assert.deepEqual(availableWheelIds(vehicle, { stance: 'stock', roof }), [...stockWheels, coysC70.id]);
       for (const stance of ['drop2', 'drop4', 'frame']) {
-        assert.deepEqual(availableWheelIds(vehicle, { stance, roof }), streetWheels);
+        assert.deepEqual(availableWheelIds(vehicle, { stance, roof }), [...streetWheels, coysC70.id]);
         for (const wheelId of stockWheels.slice(1)) {
           const lowered = normalize({ ...initial, direction: 'Lifted', roof, stance, wheelId });
           assert.equal(lowered.wheelId, 'street-temp');
@@ -646,7 +646,7 @@ test('1973–1975 K5 selections retain independent roof, height and wheel artwor
         assert.equal(c.stance, stance);
         assert.equal(c.wheelId, wheelId);
         assert.equal(c.roof, roof);
-        assert.deepEqual(availableWheelIds(vehicle, c), stance === 'stock' ? Object.keys(stockWheels) : streetWheels);
+        assert.deepEqual(availableWheelIds(vehicle, c), [...(stance === 'stock' ? Object.keys(stockWheels) : streetWheels), coysC70.id]);
         assert.deepEqual(readShare(shareHash(c)), c);
         savedDraft = JSON.stringify(c);
         assert.deepEqual(readDraft(), c);
@@ -1306,16 +1306,22 @@ test('1969–1970 K10 keeps its original tires, body and paint edges across whee
   }
 });
 
-test('COYS C-70 stays on the 1967 and 1968 C10 through sharing, quotes and export', async () => {
-  const supported = ['Chevrolet-C10-1967', 'Chevrolet-C10-1968'];
+test('COYS C-70 stays on every C10 and K5 through sharing, quotes and export', async () => {
+  const supported = vehicles.filter((v) => v.model === 'C10' || v.model === 'K5');
+  assert.equal(supported.length, 20);
   const files = new Set();
+  let combinations = 0;
   for (const vehicle of vehicles) {
-    const enabled = supported.includes(vehicle.id);
-    for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
-      const c = normalize({ vehicleId: vehicle.id, stance, wheelId: coysC70.id });
+    const enabled = supported.includes(vehicle);
+    for (const roof of vehicle.roofOptions.length ? vehicle.roofOptions : ['Not applicable'])
+    for (const stance of ['stock', ...Object.keys(vehicle.views.side.studio?.stanceRoots ?? {})]) {
+      const c = normalize({ vehicleId: vehicle.id, stance, roof, wheelId: coysC70.id });
       assert.equal(availableWheelIds(vehicle, c).includes(coysC70.id), enabled);
       assert.equal(c.wheelId === coysC70.id, enabled);
       if (!enabled) continue;
+      combinations++;
+      assert.equal(c.stance, stance);
+      assert.equal(c.roof, roof);
       assert.deepEqual(readShare(shareHash(c)), c);
       assert.match(summary(c).Wheels, /COYS C-70 XL Forged.*20″ Chrome/);
       assert.match(summary(c).Tires, /thin white stripe/);
@@ -1328,10 +1334,22 @@ test('COYS C-70 stays on the 1967 and 1968 C10 through sharing, quotes and expor
           continue;
         }
         const names = [...svg.matchAll(/href="[^"]*\/coys-c70-xl-v1\/(\w+)\.webp"/g)].map((m) => m[1]);
+        const mirrored = vehicle.model === 'K5' && vehicle.year >= 1976 && view === 'rear-quarter';
         assert.deepEqual(names, view === 'side' ? ['side', 'side']
-          : view === 'front-quarter' ? ['front', 'rear'] : ['rear', 'front']);
-        assert.ok(svg.indexOf('data-layer="wheel-photos"') < svg.indexOf('data-layer="paint-mask"'));
-        assert.ok(svg.includes('clip-path="url(#truck-photos-arches)"'));
+          : view === 'front-quarter' || mirrored ? ['front', 'rear'] : ['rear', 'front']);
+        assert.equal((svg.match(/rotate\([^)]+\) scale\(-/g) ?? []).length, mirrored ? 2 : 0);
+        const photos = svg.indexOf('data-layer="wheel-photos"');
+        const paint = svg.indexOf('data-layer="paint-mask"');
+        assert.ok(photos >= 0 && paint >= 0);
+        const grounded = vehicle.model === 'K5' && vehicle.year >= 1973 && vehicle.year <= 1975 && stance !== 'stock';
+        if (grounded) {
+          assert.ok(paint < svg.indexOf('data-layer="grounded-wheels"'));
+          assert.ok(svg.indexOf('clip-path="url(#truck-openings)"') > paint);
+          assert.ok(photos > svg.indexOf('clip-path="url(#truck-openings)"'));
+        } else {
+          assert.ok(photos < paint);
+          assert.equal(svg.includes('clip-path="url(#truck-photos-arches)"'), vehicle.model === 'C10' || stance !== 'stock');
+        }
         const embedded = await embedArtwork(svg, async (path) => {
           if (!path.endsWith('.webp')) return 'data:image/png;base64,AAAA';
           const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
@@ -1344,7 +1362,12 @@ test('COYS C-70 stays on the 1967 and 1968 C10 through sharing, quotes and expor
       }
     }
   }
+  assert.equal(combinations, 134);
   assert.equal(files.size, 3);
+  const partial = structuredClone(supported.find((v) => v.model === 'K5' && v.year === 1973));
+  delete partial.views['rear-quarter'].studio.wheelPhotos[coysC70.id].drop2;
+  assert.ok(!availableWheelIds(partial, { stance: 'drop2', roof: 'Top off' }).includes(coysC70.id));
+  assert.ok(availableWheelIds(partial, { stance: 'stock', roof: 'Top off' }).includes(coysC70.id));
 });
 
 test('early C10 cab paint follows the body without covering the glass', () => {
@@ -1400,7 +1423,7 @@ test('1967–1972 C10 tire gaps are shaded only inside the affected lowered view
     for (const view of views) {
       const expected = view === 'side' ? stance !== 'stock' : view !== 'front' && stance === 'frame';
       const wheels = availableWheelIds(truck, base);
-      assert.equal(wheels.length, truck.year <= 1968 ? 6 : 5);
+      assert.equal(wheels.length, 6);
       const paths = new Set();
       for (const wheelId of wheels) {
         const svg = renderSvg({ ...base, wheelId }, view);
@@ -1802,7 +1825,7 @@ test('OBS and later Blazers keep supported paint and roof options in shares and 
     assert.equal(c.roof, hardtop ? 'White top' : 'Not applicable');
     assert.equal(c.stance, vehicle.model === 'OBS' ? 'frame' : 'stock');
     assert.deepEqual(availableWheelIds(vehicle, c), vehicle.model === 'OBS'
-      ? ['street-temp', ...staggeredWheelSets.map((set) => set.id)] : ['street-temp']);
+      ? ['street-temp', ...staggeredWheelSets.map((set) => set.id)] : ['street-temp', coysC70.id]);
     assert.equal(c.wheelId, 'street-temp');
     assert.equal(summary(c).Vehicle, vehicle.label.replace(' ', ' Chevrolet '));
     for (const view of views) {

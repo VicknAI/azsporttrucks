@@ -1,5 +1,15 @@
 import { staggeredWheelSets, stances, type Configuration, type View } from './manifest';
 
+export type WheelPhotoMount = {
+  faces: readonly (readonly [file: string, cx: number, cy: number, rx: number, ry: number, tilt: number])[];
+  /** The arch stencil can be traced at stock height or at full drop. */
+  openings?: string;
+  liner?: string;
+  offset?: number;
+  drop?: number;
+  mirror?: boolean;
+};
+
 export type StudioPack = {
   root: string;
   fixedAppearance?: boolean;
@@ -30,12 +40,8 @@ export type StudioPack = {
   paintMaskExtension?: string;
   /** Fill background leaks between the tires and lowered fenders in scene coordinates. */
   wheelWellShadows?: Partial<Record<Configuration['stance'], string>>;
-  /** High-resolution wheel and sidewall photos on fixed tires. Only the arches move. */
-  wheelPhotos?: Record<string, {
-    openings: string;
-    offsets: Record<string, number>;
-    faces: readonly (readonly [file: string, cx: number, cy: number, rx: number, ry: number, tilt: number])[];
-  }>;
+  /** Wheel ID, then stance. Some Blazers have different tires when lowered. */
+  wheelPhotos?: Record<string, Record<string, WheelPhotoMount>>;
   /** Place only the metal rims from wheelScenes over the stock studio scene. */
   wheelFaces?: {
     source: [cx: number, cy: number, rx: number, ry: number];
@@ -193,27 +199,30 @@ function clipToFenders(mount: NonNullable<StudioPack['rimMount']>, c: Configurat
 }
 
 function renderWheelPhotos(c: Configuration, pack: StudioPack, prefix: string) {
-  const mount = pack.wheelPhotos?.[c.wheelId];
+  const mount = pack.wheelPhotos?.[c.wheelId]?.[c.stance];
   if (!mount?.faces.length) return '';
   const id = `${prefix}-photos`;
-  const drop = mount.offsets[c.stance] ?? 0;
+  const drop = Math.min(48, mount.drop ?? 0);
+  const arches = mount.openings
+    ? `<clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 ${mount.offset ?? 0})"/></clipPath>` : '';
+  const liner = mount.liner ? `<path fill="#111213" d="${mount.liner}"/>` : '';
   // Work in a unit circle for each face. The dark shoulder hides the white
   // lettering on the original sidewall, leaving the tread and contact patch intact.
   const faces = mount.faces.map(([file, x, y, rx, ry, tilt]) =>
-    `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${rx} ${ry})">
+    `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${mount.mirror ? -rx : rx} ${ry})">
       <ellipse rx="1.09" ry="1.065" fill="#161619"/>
       <image href="${file}" x="-1" y="-1" width="2" height="2" preserveAspectRatio="none" clip-path="url(#${id}-face)"/>
       <ellipse rx="1.09" ry="1.065" fill="url(#${id}-shade)"/>
     </g>`).join('');
   return `<defs>
-    <clipPath id="${id}-arches"><path d="${mount.openings}" transform="translate(0 ${drop})"/></clipPath>
+    ${arches}
     <clipPath id="${id}-face"><circle r="1"/></clipPath>
     <linearGradient id="${id}-shade" x2="0" y2="1">
       <stop offset="${drop / 120}" stop-color="#05060a" stop-opacity=".65"/>
       <stop offset="${.35 + drop / 120}" stop-color="#05060a" stop-opacity=".06"/>
       <stop offset="1" stop-color="#05060a" stop-opacity=".12"/>
     </linearGradient>
-  </defs><g data-layer="wheel-photos" clip-path="url(#${id}-arches)">${faces}</g>`;
+  </defs><g data-layer="wheel-photos"${arches ? ` clip-path="url(#${id}-arches)"` : ''}>${liner}${faces}</g>`;
 }
 
 // The original lowered packs have cut lines from moving the body over the
@@ -287,12 +296,15 @@ export function renderStudio(
     const cab = pack.cabBoundary;
     const cabOffset = cab?.offsets[c.stance] ?? 0;
     const shadow = pack.wheelWellShadows?.[c.stance];
-    const sceneDetails = renderCabSource(pack, prefix, cabOffset)
-      + (shadow ? `<path data-layer="wheel-well-shadow" fill="#111213" d="${shadow}"/>` : '')
-      + renderWheelPhotos(c, pack, prefix);
     const lowered = pack.loweredWheels;
     const offset = lowered?.offsets[c.stance];
     const fixedTires = lowered && offset !== undefined;
+    // Lowered 1973–75 Blazers restore their tires over the painted scene.
+    // Mount photos on that final tire layer, inside its moving fender clip.
+    const photos = renderWheelPhotos(c, pack, prefix);
+    const sceneDetails = renderCabSource(pack, prefix, cabOffset)
+      + (shadow ? `<path data-layer="wheel-well-shadow" fill="#111213" d="${shadow}"/>` : '')
+      + (fixedTires ? '' : photos);
     const faces = wheelScene && wheelScene !== tireScene && (fixedTires ? lowered.faces : pack.wheelFaces);
     const scene = wheelScene && !faces ? wheelScene : (tireScene ?? `${root}/studio.png`);
     const rims = faces
@@ -315,7 +327,7 @@ export function renderStudio(
         }).join('')}</g>`
       : '';
     const wheels = fixedTires
-      ? `<g data-layer="grounded-wheels"><clipPath id="${prefix}-openings"><path d="${lowered.openings}" transform="translate(0 ${offset})"/></clipPath><clipPath id="${prefix}-liner"><path d="${lowered.liner}" transform="translate(0 ${offset})"/></clipPath><g clip-path="url(#${prefix}-openings)"><image href="${openTop ? pack.openTopRoot : pack.root}/studio.png" width="${width}" height="${height}"/><path d="${lowered.gaps}" fill="#09090b" clip-path="url(#${prefix}-liner)"/>${rims}</g></g>`
+      ? `<g data-layer="grounded-wheels"><clipPath id="${prefix}-openings"><path d="${lowered.openings}" transform="translate(0 ${offset})"/></clipPath><clipPath id="${prefix}-liner"><path d="${lowered.liner}" transform="translate(0 ${offset})"/></clipPath><g clip-path="url(#${prefix}-openings)"><image href="${openTop ? pack.openTopRoot : pack.root}/studio.png" width="${width}" height="${height}"/><path d="${lowered.gaps}" fill="#09090b" clip-path="url(#${prefix}-liner)"/>${rims}${photos}</g></g>`
       : rims && pack.rimMount ? clipToFenders(pack.rimMount, c, `${prefix}-rims`, rims) : rims;
     const rocker = c.paintMode === 'Two-tone' && (pack.rockerOnly || (c.twoToneStyle === 'Rocker' && pack.rockerPaint));
     const rockerClip = pack.rockerOnly === 'mask' ? undefined : pack.rockerOnly;

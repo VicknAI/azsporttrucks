@@ -68,7 +68,7 @@ function Choice({
 }: {
   label: string;
   value: string;
-  options: (string | { id: string; label: string })[];
+  options: readonly (string | { id: string; label: string })[];
   onChange: (value: string) => void;
 }) {
   const id = useId();
@@ -239,6 +239,7 @@ export function Designer({ children }: { children?: ReactNode }) {
     (v) => v.manufacturer === vehicle.manufacturer && v.model === vehicle.model,
   );
   const availableWheels = availableWheelIds(vehicle, config);
+  const offersCoys = availableWheels.includes(coysC70.id);
   const availableSets = staggeredWheelSets.filter((set) => availableWheels.includes(set.id));
   const selectedSet = availableSets.find((set) => set.id === config.wheelId);
   const titan7Package = titan7Packages.find((wheelPackage) => wheelPackage.id === config.wheelId);
@@ -507,8 +508,8 @@ export function Designer({ children }: { children?: ReactNode }) {
               ? 'Regular cab, short box, Fleetside bed. Try contrasting rockers, change the cab roof color, and compare stock or staggered wheels at four ride heights.'
               : vehicle.model === 'K5' && vehicle.year >= 1976
               ? vehicle.roofOptions.length
-                ? 'Try solid paint, a center band, or contrasting rockers. The rear hardtop has its own color. Wheels and ride height stay as pictured.'
-                : 'Full-size two-door Blazer with a fixed steel roof. Try solid paint, a center band, or contrasting rockers. Wheels and ride height stay as pictured.'
+                ? 'Choose a paint layout and rear hardtop color. Compare the original wheels with chrome COYS at the pictured ride height.'
+                : 'This two-door Blazer has a fixed steel roof. Compare the original wheels with chrome COYS at the pictured ride height.'
               : fixedAppearance
               ? '1972 K10 reference artwork, shared with the 1971 body style. Paint, chrome trim, wheels, tires, and stance stay as pictured.'
               : vehicle.views.side.studio?.solidOnly
@@ -816,7 +817,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                          ? config.stance === 'frame'
                            ? 'Laying frame shows the Blazer parked with air suspension fully lowered and street tires.'
                            : 'Lowered previews use street tires with the selected wheels. Nick will confirm suspension and fitment.'
-                         : vehicle.picturedStanceDescription ?? 'As pictured keeps the original off-road tires and wheel choices. Choose a lower ride height to compare street wheels and tires.'
+                         : vehicle.picturedStanceDescription ?? 'As pictured keeps the original off-road tires. Choose a lower ride height for street tires. The COYS C-70 is available at every height.'
                        : config.stance === 'frame'
                       ? 'Laying frame shows the truck parked with air suspension fully lowered.'
                       : squarebodyC10 && config.stance === 'stock'
@@ -831,14 +832,14 @@ export function Designer({ children }: { children?: ReactNode }) {
               </p>}
             </Category>
             <Category id="wheels" title="04 / Wheels & tires">
-              {(vehicle.views.side.studio?.wheelScenes || availableSets.length > 0) && (
+              {availableWheels.length > 1 && (
                 <Choice
                   label="Wheel style"
                   value={selectedSet?.style.id ?? sizedWheel?.id ?? config.wheelId}
                   options={[{ id: 'street-temp', label: loweredK5 ? 'Street' : 'Stock' },
                     ...[{ id: 'baja-polished', label: 'American Racing Baja — Polished' }, { id: 'baja-black', label: 'American Racing Baja - Black' }, ...kmcWheelOptions, ...titan7Packages].filter((wheel) => availableWheels.includes(wheel.id)),
                     ...availableSizedWheels,
-                    ...(availableWheels.includes(coysC70.id) ? [coysC70] : []),
+                    ...(offersCoys ? [coysC70] : []),
                     ...staggeredWheelStyles.filter((style) => availableSets.some((set) => set.style.id === style.id))]}
                   onChange={(style) => {
                     const sets = availableSets.filter((set) => set.style.id === style);
@@ -868,6 +869,7 @@ export function Designer({ children }: { children?: ReactNode }) {
                 {config.wheelId === coysC70.id ? (
                   <>
                     Chrome with a deeper rear lip and a thin white stripe on the tire. COYS sells the Chevy center decal separately.
+                    {vehicle.model === 'K5' && ' Confirm the bolt pattern, hub clearance, and tire size with Nick for your Blazer.'}
                     <br />
                     <a href={coysC70.url} target="_blank" rel="noopener noreferrer" className="underline">
                       See the C-70 mounted on a Chevy at COYS <ArrowUpRight size={14} className="inline" aria-hidden="true" />
@@ -893,11 +895,15 @@ export function Designer({ children }: { children?: ReactNode }) {
                   ? `17″ Titan7 T-AK1 wheels in Satin Titanium with ${titan7Package.tire} tires. This package changes both wheels and tires in all four views.`
                   : titan7Packages.some((wheelPackage) => availableWheels.includes(wheelPackage.id))
                   ? 'Compare Stock, American Racing Baja, KMC Impact, or Titan7 T-AK1 with 37″ BFG Project or KR EVO 2.0 tires.'
+                  : offersCoys && vehicle.model === 'K5' && !loweredK5
+                  ? availableWheels.includes('baja-polished')
+                    ? 'Compare stock wheels, Baja, KMC Impact, and the 20″ chrome COYS C-70 XL Forged at the pictured ride height.'
+                    : 'Choose the original Blazer wheels or the 20″ chrome COYS C-70 XL Forged. Use a side or three-quarter view to see the wheel faces.'
                   : availableWheels.includes('baja-polished')
                   ? 'Compare Stock, American Racing Baja, and KMC Impact wheels. Tire size and ride height stay as pictured.'
                   : squarebodyC10
-                  ? 'Compare stock wheels, 18″ or 20″ Torq Thrust II and Rocket Racing Attack wheels, or the silver UC143 Scottsdale in 20″ or 22″.'
-                  : availableWheels.includes(coysC70.id)
+                  ? 'Compare stock wheels, the 20″ chrome COYS C-70 XL Forged, 18″ or 20″ Torq Thrust II and Rocket Racing Attack, or the silver UC143 Scottsdale in 20″ or 22″.'
+                  : offersCoys
                   ? 'Try the 20″ COYS C-70 XL Forged in chrome, or compare Torq Thrust II and Rocket Racing Attack in 18″ or 20″.'
                   : availableWheels.includes('rocket-attack-18')
                   ? `Compare ${loweredK5 ? 'Street' : 'Stock'}, Torq Thrust II, and Rocket Racing Attack. Choose 18″ or 20″ wheels; the 20″ option has a shorter tire sidewall. Nick will confirm final sizes and fitment.`

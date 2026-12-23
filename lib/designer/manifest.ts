@@ -1,4 +1,4 @@
-import type { StudioPack } from './studio';
+import type { StudioPack, WheelPhotoMount } from './studio';
 export const views = [
   'side',
   'front-quarter',
@@ -29,7 +29,7 @@ export const pickupStanceOptions = [
   { id: 'drop2', label: '2″ lower' },
   { id: 'drop4', label: '4″ lower' },
   { id: 'frame', label: 'Laying frame' },
-];
+] as const;
 export const kmcWheelOptions = [
   { id: 'kmc-impact-monoblock-machined', label: 'KMC Impact Forged Monoblock - Raw Machined', pack: 'kmc-impact-monoblock-v1' },
   { id: 'kmc-impact-beadlock-machined', label: 'KMC Impact Forged Beadlock - Raw Machined', pack: 'kmc-impact-beadlock-v1' },
@@ -1107,9 +1107,6 @@ for (const vehicle of [c10Studio, c10Studio1968]) {
       path: earlyCabEdges[view], glass: earlyCabGlass[view] + wideGlass,
       offsets: earlyC10Rocker[view].offsets,
     };
-    pack.wheelPhotos = {
-      [coysC70.id]: { ...earlyC10Wheels[view], offsets: earlyC10Rocker[view].offsets },
-    };
   }
 }
 
@@ -1672,6 +1669,146 @@ for (const [model, year, yearEnd, color, secondaryColor, label] of [
   });
 }
 
+// COYS photo positions measured in the 768 × 512 source scenes. Pairs run
+// left to right in each frame. The tire's contact patch stays in the photo.
+type WheelView = Exclude<View, 'front'>;
+type PhotoPosition = readonly [cx: number, cy: number, rx: number, ry: number, tilt: number];
+type PhotoPositions = Record<WheelView, readonly [PhotoPosition, PhotoPosition]>;
+const c70C10 = {
+  1969: {
+    side: [[142.75, 311, 49.5, 49.5, 0], [581.5, 311, 49, 49.5, 0]],
+    'front-quarter': [[402, 322.25, 35, 58.5, 3], [660, 303.5, 22, 46, 2]],
+    'rear-quarter': [[520, 305, 22, 61, 2], [670.5, 282.5, 18.5, 47.5, 2]],
+  },
+  1973: {
+    side: [[136, 316, 56, 56.5, 0], [591, 316.5, 55.5, 56.5, 0]],
+    'front-quarter': [[424, 333, 36.5, 65, 2], [657, 313.5, 24, 54, 2]],
+    'rear-quarter': [[480, 308, 31, 67, 2], [693, 288, 23, 54, 1]],
+  },
+  1981: {
+    side: [[130.5, 315.5, 55.5, 56, 0], [592, 316, 54.5, 56, 0]],
+    'front-quarter': [[416.5, 343, 35, 64.5, 2], [670.5, 315, 24, 53, 2]],
+    'rear-quarter': [[484, 303.5, 31, 65, 2], [704, 281.5, 22, 53.5, 2]],
+  },
+} satisfies Record<number, PhotoPositions>;
+const c70K5: Record<number | 'street', PhotoPositions> = {
+  1969: {
+    side: [[142, 333.5, 55.5, 56, 0], [577, 334, 54, 55.5, 0]],
+    'front-quarter': [[359, 352.5, 43.5, 61, 6], [642, 325, 31.5, 53.5, 3.5]],
+    'rear-quarter': [[411, 327.5, 39, 61, 4.5], [674.5, 301.5, 28.5, 51, 3]],
+  },
+  street: {
+    side: [[141.5, 348, 49, 49.5, 0], [576, 348, 48, 49.5, 0]],
+    'front-quarter': [[355.5, 367, 37, 56, 4], [638.25, 338.5, 26, 46.5, 3]],
+    'rear-quarter': [[407.25, 342.5, 32.5, 55, 4.5], [670, 314, 24, 46, 3]],
+  },
+  1973: {
+    side: [[133.6, 339.6, 56.5, 57.5, 0], [576.7, 339.6, 56.5, 57.5, 0]],
+    'front-quarter': [[389.3, 368.8, 44, 66, 5], [657.3, 321.4, 28, 54, 4]],
+    'rear-quarter': [[421.2, 343.4, 40, 64.5, 4], [690.2, 306.2, 28, 53.5, 5]],
+  },
+  1976: {
+    side: [[154, 351.5, 53, 54, 0], [586.5, 351, 52.5, 54, 0]],
+    'front-quarter': [[372.5, 359.5, 38, 62.5, 3], [653.5, 334, 28, 53.5, 1]],
+    'rear-quarter': [[96, 330.5, 28.5, 54.5, -1], [380.5, 354, 38.5, 63, -1.5]],
+  },
+  1981: {
+    side: [[160, 356.75, 54.5, 55.5, 0], [591, 356.5, 54, 55.5, 0]],
+    'front-quarter': [[398.75, 362.5, 36, 63, 1.5], [666.5, 342.5, 27.5, 54.5, 0]],
+    'rear-quarter': [[96, 341, 28, 55, 0], [366.25, 361, 37.5, 64, -1]],
+  },
+  1989: {
+    side: [[161.5, 351.5, 52.5, 54, 0], [588, 352, 52, 54, 0]],
+    'front-quarter': [[415, 372.5, 32.5, 64, 1], [669.5, 347.5, 25, 55, 1]],
+    'rear-quarter': [[97.5, 343, 25.5, 54, -1], [350, 365.5, 33, 62.5, -1]],
+  },
+  1992: {
+    side: [[160.25, 349.5, 50, 52.5, 0], [595, 348.5, 49.5, 52, 0]],
+    'front-quarter': [[384.5, 361, 34.5, 62, 2], [652.5, 334, 24.5, 52, 1]],
+    'rear-quarter': [[97.5, 351, 30, 53, -1], [392.5, 365.25, 38, 61, -2]],
+  },
+};
+
+const c70C10Openings = {
+  side: 'M77 305 C102 226 179 226 214 301 V390 H77Z M516 307 C538 229 620 232 648 304 V390 H516Z',
+  'front-quarter': 'M348 334 C366 287 378 247 410 246 Q439 244 447 303 V407 H348Z M622 313 C639 281 643 244 666 244 Q684 242 686 278 V375 H622Z',
+  'rear-quarter': 'M474 302 C495 276 510 215 531 214 Q548 214 546 272 V392 H474Z M635 300 C655 276 658 219 676 219 Q691 219 691 263 V360 H635Z',
+};
+// At full drop the original tire cutouts leave thin gaps behind the tread.
+// These shadows stop at the fender returns and are clipped with the photos.
+const c70FrameLiners: Record<'earlyC10' | 'lateC10' | 'earlyK5', Partial<Record<WheelView, string>>> = {
+  earlyC10: {
+    'front-quarter': 'M463 322 H468 V353 Q467 368 457 384 L452 385 Q464 361 463 322Z',
+  },
+  lateC10: {
+    'front-quarter': 'M456 324 H461 L463 368 Q458 380 450 388 H446 Q459 356 456 324Z',
+    'rear-quarter': 'M519 297 H524 L526 333 Q520 349 513 360 H507 Q521 332 519 297Z',
+  },
+  earlyK5: {
+    side: 'M81 340 H86 Q86 369 102 389 H98 Q81 370 81 340Z',
+    'front-quarter': 'M395 357 H401 L403 378 Q397 400 388 409 H384 Q397 385 395 357Z',
+    'rear-quarter': 'M696 295 H702 V324 L696 325 Q698 310 696 295Z',
+  },
+};
+// Early Blazer street stencils are traced on the 2″ drop. The laying-frame
+// rear view tilts the body, so the two arches move by different amounts.
+const c70K5Openings = {
+  side: {
+    openings: 'M74 333 C91 300 110 294 140 294 C183 294 194 305 210 335 V430 H74Z M508 339 C529 294 553 294 577 294 Q622 295 645 338 V430 H508Z',
+    offsets: { drop2: 0, drop4: 10, frame: 26 },
+  },
+  'front-quarter': {
+    openings: 'M299 358 C309 316 330 301 359 301 Q398 299 405 353 V449 H299Z M596 339 C612 295 627 290 650 290 Q674 290 681 331 V405 H596Z',
+    offsets: { drop2: 0, drop4: 11, frame: 27 },
+  },
+  'rear-quarter': {
+    openings: 'M347 357 C370 312 387 276 417 276 Q452 275 458 321 V426 H347Z M622 342 C634 303 651 267 680 267 Q707 266 712 308 V390 H622Z',
+    offsets: { drop2: 0, drop4: 11, frame: 0 },
+  },
+};
+const c70K5RearFrame = 'M347 390 C370 348 392 302 418 302 Q452 302 458 351 V426 H347Z M622 349 C634 308 651 270 680 269 Q707 268 712 308 V390 H622Z';
+
+function c70Mount(vehicle: Vehicle, view: View, stance: typeof pickupStanceOptions[number]['id']): WheelPhotoMount {
+  // Only tread is visible head-on, so use the selected body's original front view.
+  if (view === 'front') return { faces: [] };
+  const { model, year } = vehicle;
+  const pack = vehicle.views[view].studio!;
+  const photoPair = (positions: PhotoPositions, mirror = false): WheelPhotoMount => {
+    // The later Blazers face left in the rear camera. Swap the visible axles
+    // and reverse the photos so the deep barrel still belongs to the rear.
+    const names = view === 'side' ? ['side', 'side']
+      : view === 'rear-quarter' && !mirror ? ['rear', 'front'] : ['front', 'rear'];
+    return { mirror, faces: positions[view].map((hub, i) => [`${c70Root}/${names[i]}.webp`, ...hub] as const) };
+  };
+  if (model === 'C10') {
+    if (year <= 1972) {
+      const drop = pack.cabBoundary!.offsets[stance] ?? 0;
+      const fit = year <= 1968 ? earlyC10Wheels[view] : { ...photoPair(c70C10[1969]), openings: c70C10Openings[view] };
+      return { ...fit, offset: drop, drop };
+    }
+    const { openings, rise } = c10Rims[year < 1981 ? 'early' : 'late'][view];
+    const liner = stance === 'frame' ? c70FrameLiners[year < 1981 ? 'earlyC10' : 'lateC10'][view] : undefined;
+    return { ...photoPair(c70C10[year < 1981 ? 1973 : 1981]), openings, liner, offset: -rise[stance], drop: rise.stock - rise[stance] };
+  }
+  if (year <= 1972) {
+    if (stance === 'stock') return photoPair(c70K5[1969]);
+    const arch = c70K5Openings[view];
+    const openings = view === 'rear-quarter' && stance === 'frame' ? c70K5RearFrame : arch.openings;
+    const liner = stance === 'frame' ? c70FrameLiners.earlyK5[view] : undefined;
+    return { ...photoPair(c70K5.street), openings, liner, offset: arch.offsets[stance], drop: stance === 'frame' ? 38 : stance === 'drop4' ? 20 : 10 };
+  }
+  if (year <= 1975) return { ...photoPair(c70K5[1973]), drop: pack.loweredWheels?.offsets[stance] };
+  return photoPair(c70K5[year], view === 'rear-quarter');
+}
+
+for (const vehicle of vehicles.filter((v) => v.model === 'C10' || v.model === 'K5')) {
+  for (const view of views) {
+    const pack = vehicle.views[view].studio!;
+    const heights = pickupStanceOptions.filter(({ id }) => id === 'stock' || pack.stanceRoots?.[id]);
+    pack.wheelPhotos = { [coysC70.id]: Object.fromEntries(heights.map(({ id }) => [id, c70Mount(vehicle, view, id)])) };
+  }
+}
+
 /** Resolve supported current IDs and explicit legacy aliases without a fallback. */
 export function resolveVehicleId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -1744,10 +1881,10 @@ export function availableWheelIds(vehicle: Vehicle, c: Pick<Configuration, 'stan
   const photos = Object.keys(vehicle.views.side.studio?.wheelPhotos ?? {}).filter((id) =>
     views.every((view) => {
       const pack = vehicle.views[view].studio;
-      const mount = pack?.wheelPhotos?.[id];
+      const mount = pack?.wheelPhotos?.[id]?.[c.stance];
+      const roots = c.roof === 'Top off' && pack?.openTopRoot ? pack.openTopStanceRoots : pack?.stanceRoots;
       return mount?.faces.length === (view === 'front' ? 0 : 2) &&
-        (c.stance === 'stock' || (pack?.stanceRoots?.[c.stance] &&
-          (view === 'front' || mount.offsets[c.stance] !== undefined)));
+        (c.stance === 'stock' || Boolean(roots?.[c.stance]));
     }));
   const staggered = views.every((view) => {
     const pack = vehicle.views[view].studio;
@@ -1872,7 +2009,9 @@ export function summary(c: Configuration): Record<string, string> {
       ? `${sizedWheelOptions.find((wheel) => c.wheelId.startsWith(`${wheel.id}-`))!.summary} · ${c.wheelId.endsWith('20') ? '20' : '18'}″`
       : v.model === 'K5' && c.stance !== 'stock' ? 'Street wheels'
       : v.model === 'OBS' || v.views.side.studio?.wheelScenes ? 'Stock' : 'As pictured; fitment to be discussed'),
-    Tires: c.wheelId === coysC70.id ? 'Low-profile street tires with a thin white stripe · size to be confirmed'
+    Tires: c.wheelId === coysC70.id
+      ? v.model === 'K5' && c.stance === 'stock' ? 'Pictured tires with a thin white stripe · size to be confirmed'
+      : 'Low-profile street tires with a thin white stripe · size to be confirmed'
       : staggeredSet ? 'Low-profile street tires · confirm size and clearance' : titan7Package?.tire ?? ((v.model === 'C10' && v.year >= 1973) || (v.model === 'K5' && c.stance !== 'stock') ? 'Street tires; size to be discussed' : 'As pictured; size to be discussed'),
     [v.roofOptions.length && v.model !== 'K5' ? 'Rear hardtop' : 'K5 roof']: v.roofOptions.length ? c.roof : 'Not applicable',
     ...(v.model === 'K5' ? { Interior: v.interiorDescription ?? 'Black dash and roll bar; gray/black patterned seat centers with light outer upholstery' } : {}),

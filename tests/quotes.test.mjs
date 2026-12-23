@@ -37,6 +37,7 @@ for (const path of [
 }
 const { handleQuoteRequest, privateLink, retryNotifications, verifyTurnstile } =
   await import(pathToFileURL(join(temp, 'services/quotes/service.mjs')));
+const { vehicles, coysC70 } = await import(pathToFileURL(join(temp, 'lib/designer/manifest.mjs')));
 const { boundedForm, MAX_REQUEST_BYTES } = await import(
   pathToFileURL(join(temp, 'services/quotes/security.mjs'))
 );
@@ -278,8 +279,11 @@ test('square-body quotes preserve the year group, paint and wheel artwork', asyn
     const html = await review.text();
     for (const view of ['side', 'front-quarter', 'rear-quarter', 'front']) {
       assert.ok(html.includes(`/chevrolet-k10-${years}-color-${version}/${view}/paint-mask.png`));
-      assert.ok(html.includes(`/chevrolet-k10-${years}-kmc-impact-beadlock-${wheelVersion}/${view}.png`));
+      const quarter = view.includes('quarter');
+      const versionId = quarter ? (parseInt(years, 10) <= 1980 ? 'v5' : 'v3') : wheelVersion;
+      assert.ok(html.includes(`/chevrolet-k10-${years}-kmc-impact-beadlock-${versionId}/${view}.${quarter ? 'webp' : 'png'}`));
     }
+    assert.ok(!html.includes('coys-c70'));
     await h.close();
   }
 });
@@ -308,6 +312,32 @@ test('1967 and 1968 C10 quote previews keep the COYS wheels, contrasting cab and
     } finally {
       await h.close();
     }
+  }
+});
+test('COYS quotes retain every C10 and K5 year, height and roof in private previews and notifications', async () => {
+  for (const vehicle of vehicles.filter((v) => v.model === 'C10' || v.model === 'K5'))
+  for (const stance of ['stock', ...Object.keys(vehicle.views.side.studio.stanceRoots ?? {})])
+  for (const roof of vehicle.roofOptions.length ? vehicle.roofOptions : ['Not applicable']) {
+    const h = harness();
+    try {
+      const configuration = { vehicleId: vehicle.id, stance, roof, wheelId: coysC70.id, view: 'rear-quarter' };
+      const response = await h.request(post(payload({ configuration: JSON.stringify(configuration) })));
+      assert.equal(response.status, 201);
+      await h.settle();
+      const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
+      const saved = JSON.parse(row.configuration_json);
+      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
+      assert.ok(h.sent[0].text.includes(coysC70.label));
+      const review = await h.request(new Request(await privateLink(h.env, row.id)));
+      assert.equal(review.status, 200);
+      const html = await review.text();
+      assert.match(html, /COYS C-70 XL Forged/);
+      assert.equal((html.match(/<figure>/g) ?? []).length, 4);
+      assert.equal((html.match(/data-layer="wheel-photos"/g) ?? []).length, 3);
+      for (const face of ['side', 'front', 'rear']) {
+        assert.equal(html.split(`/coys-c70-xl-v1/${face}.webp`).length - 1, 2);
+      }
+    } finally { await h.close(); }
   }
 });
 test('paired C10 quotes accept old IDs and retain historical private reviews and notifications', async () => {
@@ -394,11 +424,18 @@ test('square-body C10 quotes retain the selected 2WD group, street wheels, stanc
       const root = stance === 'stock' ? `color-v1` : `stance-v1/${stance}`;
       for (const view of ['side', 'front-quarter', 'rear-quarter', 'front']) {
         assert.ok(html.includes(`/chevrolet-c10-${years}-${root}/${view}/paint-mask.png`));
-        assert.ok(html.includes(`/chevrolet-c10-${years}-${wheelPack}/${view}.png`));
+        if (view.includes('quarter') && wheelId !== 'street-temp') {
+          const donor = wheelId === 'torq-thrust-18' ? 'c10-1971-torq-v1/18' : 'chevrolet-c10-1971-rocket-attack-v1/20';
+          assert.ok(html.includes(`id="quote-${view}-rims" href="/designer/wheels/${donor}/stock/front-quarter.png"`));
+          assert.ok(html.includes(`/chevrolet-c10-${years}-stock-rally-v1/${stance}/${view}.png`));
+        } else {
+          assert.ok(html.includes(`/chevrolet-c10-${years}-${wheelPack}/${view}.png`));
+        }
         assert.ok(!html.includes(`/chevrolet-c10-${years}-${root}/${view}/studio.png`));
       }
       assert.ok(!html.includes('/chevrolet-k10-'));
-      assert.ok(!html.includes('/chevrolet-c10-1971-'));
+      assert.ok(!html.includes('/studio/chevrolet-c10-1971-'));
+      assert.ok(!html.includes('coys-c70'));
       await h.close();
     }
   }
@@ -429,8 +466,9 @@ test('K5 quotes retain stock off-road builds and lowered street wheels across ro
       await h.settle();
       const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
       const saved = JSON.parse(row.configuration_json);
-      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
-      assert.ok(h.sent[0].text.includes(`${year} Chevrolet K5`));
+      const expected = year >= 1971 ? { ...configuration, vehicleId: 'Chevrolet-K5-1971-1972' } : configuration;
+      for (const [key, value] of Object.entries(expected)) assert.equal(saved[key], value);
+      assert.ok(h.sent[0].text.includes(`${year >= 1971 ? '1971–1972' : year} Chevrolet K5`));
       assert.ok(h.sent[0].text.includes(`K5 roof: ${roof}`));
       assert.ok(h.sent[0].text.includes(stance === 'stock' ? 'Ride height: As pictured' : 'Street tires; size to be discussed'));
       const review = await h.request(new Request(await privateLink(h.env, row.id)));
@@ -491,10 +529,16 @@ test('1973–1975 K5 quotes retain grouped years, roofs, heights and wheel selec
         const root = stance === 'stock'
           ? `/designer/studio/chevrolet-k5-${years}-color-v2/${top}/${view}`
           : `/designer/studio/chevrolet-k5-${years}-street-stance-v2/${top}/${stance}/${view}`;
-        const scene = wheelId === 'street-temp' ? `${root}/studio.png`
+        const faces = wheelId !== 'street-temp' && view !== 'front';
+        const scene = wheelId === 'street-temp' || faces ? `${root}/studio.png`
           : stance === 'stock' ? `/designer/wheels/chevrolet-k5-${years}-${stockWheels[wheelId]}-v1/${top}/${view}.png`
           : `/designer/wheels/chevrolet-k5-${years}-${wheelId.startsWith('torq-thrust') ? 'torq' : 'rocket-attack'}-v1/${top}/${wheelId.slice(-2)}/${stance}/${view}.png`;
         assert.ok(html.includes(`data-layer="reference-artwork" href="${scene}"`));
+        if (faces) {
+          const pack = vehicles.find((v) => v.id === configuration.vehicleId).views[view].studio;
+          const scenes = roof === 'Top off' ? pack.openTopWheelScenes : pack.wheelScenes;
+          assert.ok(html.includes(`id="quote-${view}-rims" href="${scenes[wheelId][stance]}"`));
+        }
         for (const file of ['paint-mask', 'center-band-mask', 'cab-mask', 'roof-mask'])
           assert.ok(html.includes(`${root}/${file}.png`));
       }
@@ -679,7 +723,8 @@ test('K5 quote requests retain Rocker paint on closed and open tops at every rid
       await h.settle();
       const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
       const saved = JSON.parse(row.configuration_json);
-      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
+      const expected = ['1971', '1972'].includes(year) ? { ...configuration, vehicleId: 'Chevrolet-K5-1971-1972' } : configuration;
+      for (const [key, value] of Object.entries(expected)) assert.equal(saved[key], value);
       assert.ok(h.sent[0].text.includes('Two-tone pattern: Rocker'));
       const review = await h.request(new Request(await privateLink(h.env, row.id)));
       assert.equal(review.status, 200);
