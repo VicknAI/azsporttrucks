@@ -1234,7 +1234,7 @@ for (const vehicle of vehicles.filter((vehicle) => vehicle.model === 'K10' && ve
 
 // Group matching years after the individual paint, stance and wheel packs
 // are wired and the later K5s have inherited the 1972 template.
-for (const [model, firstYear] of [['C10', 1969], ['C10', 1971], ['K5', 1971]] as const) {
+for (const [model, firstYear] of [['C10', 1969], ['C10', 1971], ['K5', 1969], ['K5', 1971]] as const) {
   const prefix = `Chevrolet-${model}`;
   const firstIndex = vehicles.findIndex((vehicle) => vehicle.id === `${prefix}-${firstYear}`);
   const first = vehicles[firstIndex];

@@ -140,7 +140,7 @@ test('available Baja and KMC wheels remain selected across 4WD years, paint layo
     'kmc-impact-beadlock-machined': ['KMC Impact Forged Beadlock - Raw Machined', '-kmc-impact-beadlock-v1/'],
   };
   const supported = vehicles.filter((v) => Object.keys(wheelExpectations).some((id) => v.views.side.studio?.wheelScenes?.[id]));
-  assert.equal(supported.filter((v) => v.model !== 'Bronco').length, 18);
+  assert.equal(supported.filter((v) => v.model !== 'Bronco').length, 17);
   for (const vehicle of supported.filter((v) => v.model !== 'Bronco')) {
     assert.ok(Object.keys(wheelExpectations).every((id) => vehicle.views.side.studio.wheelScenes[id]));
   }
@@ -252,12 +252,12 @@ const { embedArtwork } = await import(
   pathToFileURL(join(temporary, 'export.mjs')).href
 );
 test('exact years and vehicle year groups have distinct manifests and four anchor packs', () => {
-  assert.equal(vehicles.length, 38);
-  assert.equal(new Set(vehicles.map((v) => v.id)).size, 38);
+  assert.equal(vehicles.length, 37);
+  assert.equal(new Set(vehicles.map((v) => v.id)).size, vehicles.length);
   for (const [model, years] of [
     ['C10', [1967, 1968, 1980]],
     ['K10', [1967, 1968, 1980]],
-    ['K5', [1969, 1970, 1975]],
+    ['K5', [1975]],
     ['F-100', [1978, 1979]],
     ['F-150', [1978, 1979]],
     ['Bronco', [1979]],
@@ -530,7 +530,7 @@ test('all lowered K5 years retain street wheels and roof-specific paint layers i
         color: '#386c47', secondaryColor: '#e8dfca', finish: paintMode === 'Solid' ? 'Gloss' : 'Satin',
       };
       const c = normalize(input);
-      const expected = year < 1971 ? input : { ...input, vehicleId: 'Chevrolet-K5-1971-1972' };
+      const expected = { ...input, vehicleId: year < 1971 ? 'Chevrolet-K5-1969-1970' : 'Chevrolet-K5-1971-1972' };
       for (const [key, value] of Object.entries(expected)) assert.equal(c[key], value);
       assert.equal(c.direction, 'Lowered');
       assert.equal(summary(c)['Ride height'], label);
@@ -1161,28 +1161,31 @@ test('paired C10 years migrate legacy builds without changing paint, wheels, hei
   }
 });
 
-test('paired K5 years show one 1971–1972 option and keep both years’ builds', () => {
+test('paired K5 years show one option per pair and preserve all four years of shared builds', () => {
   const blazers = vehicles.filter((v) => v.model === 'K5');
   assert.deepEqual(blazers.map((v) => v.label), [
-    '1969 K5', '1970 K5', '1971–1972 K5', '1973–1974 K5', '1975 K5',
+    '1969–1970 K5', '1971–1972 K5', '1973–1974 K5', '1975 K5',
     '1976–1980 K5', '1981–1988 K5', '1989–1991 K5', '1992–1994 K5',
   ]);
-  const id = 'Chevrolet-K5-1971-1972';
-  for (const vehicleId of ['Chevrolet-K5-1971', 'Chevrolet-K5-1972', id])
-  for (const [stance, roof, wheelId] of [
-    ['stock', 'White top', 'baja-polished'],
-    ['drop4', 'Top off', 'rocket-attack-18'],
-  ]) {
-    const selection = { vehicleId, stance, roof, wheelId, color: '#386c47', view: 'rear-quarter' };
-    assert.equal(resolveVehicleId(vehicleId), id);
-    const build = readShare(shareHash(selection));
-    assert.deepEqual(build, normalize({ ...selection, vehicleId: id }));
-    assert.equal(build.vehicleId, id);
-    assert.equal(summary(build).Vehicle, '1971–1972 Chevrolet K5');
-    assert.equal(build.wheelId, wheelId);
-    assert.equal(build.roof, roof);
-    for (const view of views) assert.ok(renderSvg(build, view).includes('/chevrolet-k5-1972-'));
+  for (const [first, last] of [[1969, 1970], [1971, 1972]]) {
+    const id = `Chevrolet-K5-${first}-${last}`;
+    for (const vehicleId of [`Chevrolet-K5-${first}`, `Chevrolet-K5-${last}`, id])
+    for (const [stance, roof, wheelId] of [
+      ['stock', 'White top', 'baja-polished'],
+      ['drop4', 'Top off', 'rocket-attack-18'],
+    ]) {
+      const selection = { vehicleId, stance, roof, wheelId, color: '#386c47', view: 'rear-quarter' };
+      assert.equal(resolveVehicleId(vehicleId), id);
+      const build = readShare(shareHash(selection));
+      assert.deepEqual(build, normalize({ ...selection, vehicleId: id }));
+      assert.equal(build.vehicleId, id);
+      assert.equal(summary(build).Vehicle, `${first}–${last} Chevrolet K5`);
+      assert.equal(build.wheelId, wheelId);
+      assert.equal(build.roof, roof);
+      for (const view of views) assert.ok(renderSvg(build, view).includes(`/chevrolet-k5-${last}-`));
+    }
   }
+  assert.equal(resolveVehicleId('Chevrolet-K5-1970-1971'), undefined);
 });
 
 test('paired K10 years load legacy shared links and saved drafts without losing customization', async () => {
@@ -1274,7 +1277,7 @@ test('1969–1970 K10 keeps its original tires, body and paint edges across whee
 
 test('COYS C-70 stays on every C10, K5 and 3100 through sharing, quotes and export', async () => {
   const supported = vehicles.filter((v) => ['C10', 'K5', '3100'].includes(v.model));
-  assert.equal(supported.length, 21);
+  assert.equal(supported.length, 20);
   const files = new Set();
   let combinations = 0;
   for (const vehicle of vehicles) {
@@ -1331,7 +1334,7 @@ test('COYS C-70 stays on every C10, K5 and 3100 through sharing, quotes and expo
       }
     }
   }
-  assert.equal(combinations, 138);
+  assert.equal(combinations, 122);
   assert.equal(files.size, 3);
   const partial = structuredClone(supported.find((v) => v.model === 'K5' && v.year === 1973));
   delete partial.views['rear-quarter'].studio.wheelPhotos[coysC70.id].drop2;
@@ -1623,7 +1626,7 @@ test('1969–1975 K5 Rocker patterns follow the selected roof, height and wheels
   const { embedArtwork } = await import(pathToFileURL(join(temporary, 'export.mjs')).href);
   const exportedRoots = new Set();
   const blazers = vehicles.filter((vehicle) => vehicle.model === 'K5' && vehicle.year <= 1975);
-  assert.equal(blazers.length, 5);
+  assert.equal(blazers.length, 4);
   for (const vehicle of blazers)
   for (const roof of vehicle.roofOptions)
   for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
@@ -1814,7 +1817,7 @@ test('a quote carries the exact package and chassis through sharing, summaries a
   const link = new URL(email.href);
   assert.equal(link.pathname, quoteRecipient);
   assert.equal(link.searchParams.get('body'), email.body);
-  assert.match(email.subject, /Parts pricing.*1969 Chevrolet K5/);
+  assert.match(email.subject, /Parts pricing.*1969–1970 Chevrolet K5/);
   const build = prepareQuoteEmail({ configuration: config, buildNumber: 'AZST-test', contact: {}, photoCount: 0 });
   for (const message of [email.body, build.body]) {
     assert.ok(message.includes(details['Engine package']));

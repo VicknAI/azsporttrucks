@@ -537,9 +537,10 @@ test('K5 quotes retain stock off-road builds and lowered street wheels across ro
       await h.settle();
       const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
       const saved = JSON.parse(row.configuration_json);
-      const expected = year >= 1971 ? { ...configuration, vehicleId: 'Chevrolet-K5-1971-1972' } : configuration;
+      const years = year < 1971 ? '1969-1970' : '1971-1972';
+      const expected = { ...configuration, vehicleId: `Chevrolet-K5-${years}` };
       for (const [key, value] of Object.entries(expected)) assert.equal(saved[key], value);
-      assert.ok(h.sent[0].text.includes(`${year >= 1971 ? '1971–1972' : year} Chevrolet K5`));
+      assert.ok(h.sent[0].text.includes(`${years.replace('-', '–')} Chevrolet K5`));
       assert.ok(h.sent[0].text.includes(`K5 roof: ${roof}`));
       assert.ok(h.sent[0].text.includes(stance === 'stock' ? 'Ride height: As pictured' : 'Street tires; size to be discussed'));
       const review = await h.request(new Request(await privateLink(h.env, row.id)));
@@ -779,7 +780,7 @@ test('every K10 year group retains Rocker and independent roof and wheel choices
 });
 
 test('K5 quote requests retain Rocker paint on closed and open tops at every ride height', async () => {
-  for (const year of ['1969', '1970', '1971', '1972', '1973-1974', '1975'])
+  for (const year of ['1969-1970', '1971-1972', '1973-1974', '1975'])
   for (const roof of ['Body-color top', 'Top off'])
   for (const stance of ['stock', 'drop2', 'drop4', 'frame']) {
     const h = harness();
@@ -794,8 +795,7 @@ test('K5 quote requests retain Rocker paint on closed and open tops at every rid
       await h.settle();
       const row = h.sqlite.prepare('SELECT * FROM quote_requests').get();
       const saved = JSON.parse(row.configuration_json);
-      const expected = ['1971', '1972'].includes(year) ? { ...configuration, vehicleId: 'Chevrolet-K5-1971-1972' } : configuration;
-      for (const [key, value] of Object.entries(expected)) assert.equal(saved[key], value);
+      for (const [key, value] of Object.entries(configuration)) assert.equal(saved[key], value);
       assert.ok(h.sent[0].text.includes('Two-tone pattern: Rocker'));
       const review = await h.request(new Request(await privateLink(h.env, row.id)));
       assert.equal(review.status, 200);
